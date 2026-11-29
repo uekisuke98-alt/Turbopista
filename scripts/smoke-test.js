@@ -35,6 +35,28 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
   await qcheck("?quality=high", "high");
   await qcheck("?quality=low", "low");
 
+  // Rally 3D: misma semilla → misma carrera (la fábrica de vídeos depende de ello)
+  const simRally = async (seed) => {
+    const page = await browser.newPage({ viewport: { width: 180, height: 320 } });
+    page.on("pageerror", (e) => problems.push("rally sim: " + e.message));
+    await page.goto(url + "juegos/rally3d.html?video=1&bot=1&seed=" + seed);
+    await page.waitForFunction(() => window.__tpReady);
+    const r = await page.evaluate(() => {
+      let spun = null;
+      for (let i = 0; i < 30 * 70; i++) {
+        window.__tpFrame(true); const d = window.__tpDebug();
+        if (i === 200) spun = { wheelRot: d.wheelRot, steer: d.steer };
+        if (d.fin) return { fin: d.fin, spun };
+      }
+      return { fin: null, spun };
+    });
+    await page.close(); return r;
+  };
+  const a = await simRally(12345), b = await simRally(12345);
+  if (!a.fin || JSON.stringify(a.fin) !== JSON.stringify(b.fin)) problems.push(`rally: semilla no determinista ${JSON.stringify(a.fin)} vs ${JSON.stringify(b.fin)}`);
+  if (!a.spun || typeof a.spun.wheelRot !== "number" || Math.abs(a.spun.wheelRot) < 1) problems.push(`rally: las ruedas no giran (${JSON.stringify(a.spun)})`);
+  if (!a.spun || typeof a.spun.steer !== "number") problems.push(`rally: falta el ángulo de dirección de las ruedas`);
+
   // Enlaces internos rotos
   const fs = require("fs"), path = require("path"), root = path.join(__dirname, "..", "site");
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);

@@ -36,7 +36,11 @@
   // ---------- Bucle de juego ----------
   // fn(dt) recibe segundos. En modo vídeo el grabador avanza fotograma a fotograma (30 fps exactos).
   TP.loop = function (fn) {
-    if (TP.video) { window.__tpFrame = function () { fn(1 / 30); }; window.__tpReady = true; return; }
+    if (TP.video) {
+      // __tpFrame(true) avanza la lógica sin dibujar (simulaciones rápidas de la fábrica de vídeos)
+      window.__tpFrame = function (fast) { TP.skipRender = !!fast; try { fn(1 / 30); } finally { TP.skipRender = false; } };
+      window.__tpReady = true; return;
+    }
     var last = performance.now();
     (function tick(now) {
       var dt = Math.min(0.05, (now - last) / 1000); last = now;
