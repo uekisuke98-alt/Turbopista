@@ -6,7 +6,8 @@
     "start": "node video/serve.js 8080",
     "test": "node scripts/smoke-test.js",
     "video": "node video/make-video.js",
-    "tiktok:token": "node video/tiktok-token.js"
+    "tiktok:token": "node video/tiktok-token.js",
+    "thumbs": "node scripts/thumbs.js"
   },
   "devDependencies": {
     "playwright": "1.49.1"

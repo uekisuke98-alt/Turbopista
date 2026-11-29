@@ -1,10 +1,10 @@
 // Service worker: permite jugar sin conexión y carga más rápida.
 // Sube el número de versión cuando cambies archivos importantes.
-const VERSION = "tp-v2";
+const VERSION = "tp-v3";
 const CORE = [
   "./", "./index.html", "./garaje.html", "./ranking.html", "./privacidad.html",
   "./juegos/rally3d.html", "./juegos/autopista.html", "./juegos/derrape.html",
-  "./assets/style.css", "./assets/site.js", "./assets/game.js", "./config.js",
+  "./assets/style.css", "./assets/site.js", "./assets/game.js", "./assets/draw2d.js", "./config.js",
   "./assets/vendor/three.module.min.js", "./icons/icon-192.png", "./manifest.webmanifest"
 ];
 self.addEventListener("install", (e) => {

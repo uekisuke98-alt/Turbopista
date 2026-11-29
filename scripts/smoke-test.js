@@ -79,6 +79,10 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
   if (!(a.skids > 0)) problems.push(`rally: no quedan marcas de neumático al derrapar (${a.skids})`);
   if (!a.spun || typeof a.spun.steer !== "number") problems.push(`rally: falta el ángulo de dirección de las ruedas`);
 
+  // Portada con capturas reales de los juegos (el comprobador de enlaces verifica que existan)
+  const indexHtml = require("fs").readFileSync(require("path").join(__dirname, "..", "site", "index.html"), "utf8");
+  for (const g of ["rally3d", "autopista", "derrape"]) if (!indexHtml.includes(`src="img/thumb-${g}.jpg"`)) problems.push(`portada: falta la miniatura img/thumb-${g}.jpg`);
+
   // Enlaces internos rotos
   const fs = require("fs"), path = require("path"), root = path.join(__dirname, "..", "site");
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
