@@ -46,7 +46,7 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
       for (let i = 0; i < 30 * 70; i++) {
         window.__tpFrame(true); const d = window.__tpDebug();
         if (i === 200) spun = { wheelRot: d.wheelRot, steer: d.steer };
-        if (d.fin) return { fin: d.fin, spun };
+        if (d.fin) return { fin: d.fin, spun, decor: d.decor, skids: d.skids };
       }
       return { fin: null, spun };
     });
@@ -55,6 +55,9 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
   const a = await simRally(12345), b = await simRally(12345);
   if (!a.fin || JSON.stringify(a.fin) !== JSON.stringify(b.fin)) problems.push(`rally: semilla no determinista ${JSON.stringify(a.fin)} vs ${JSON.stringify(b.fin)}`);
   if (!a.spun || typeof a.spun.wheelRot !== "number" || Math.abs(a.spun.wheelRot) < 1) problems.push(`rally: las ruedas no giran (${JSON.stringify(a.spun)})`);
+  const dec = a.decor || {};
+  for (const k of ["stands", "barriers", "billboards", "cones"]) if (!(dec[k] > 0)) problems.push(`rally: falta decorado "${k}" (${JSON.stringify(a.decor)})`);
+  if (!(a.skids > 0)) problems.push(`rally: no quedan marcas de neumático al derrapar (${a.skids})`);
   if (!a.spun || typeof a.spun.steer !== "number") problems.push(`rally: falta el ángulo de dirección de las ruedas`);
 
   // Enlaces internos rotos
