@@ -35,6 +35,24 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
   await qcheck("?quality=high", "high");
   await qcheck("?quality=low", "low");
 
+  // Módulo de dibujo 2D (coches con volumen, asfalto, árboles, farolas)
+  const draw2d = async (game) => {
+    const page = await browser.newPage();
+    await page.goto(url + "juegos/" + game + ".html");
+    const r = await page.evaluate(() => {
+      const D = window.TPDraw; if (!D) return "falta TPDraw";
+      for (const f of ["car", "asphaltPattern", "tree", "lamp"]) if (typeof D[f] !== "function") return "falta TPDraw." + f;
+      const c = document.createElement("canvas"); c.width = 100; c.height = 120; const x = c.getContext("2d");
+      D.car(x, 50, 20, 40, 72, "#ff0000", "#ffffff", { mine: true });
+      const px = x.getImageData(50, 70, 1, 1).data; if (px[3] === 0) return "TPDraw.car no pinta nada";
+      if (!D.asphaltPattern(x)) return "asphaltPattern no devuelve patrón";
+      return "ok";
+    });
+    if (r !== "ok") problems.push(`${game}: ${r}`);
+    await page.close();
+  };
+  await draw2d("autopista");
+
   // Rally 3D: misma semilla → misma carrera (la fábrica de vídeos depende de ello)
   const simRally = async (seed) => {
     const page = await browser.newPage({ viewport: { width: 180, height: 320 } });
