@@ -23,6 +23,18 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
       await page.close();
     }
   }
+  // Calidad gráfica automática
+  const qcheck = async (q, want) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    await page.goto(url + "juegos/rally3d.html" + q);
+    const got = await page.evaluate(() => window.TP && window.TP.quality);
+    if (got !== want) problems.push(`calidad: rally3d.html${q} → ${got} (esperado ${want})`);
+    await page.close();
+  };
+  await qcheck("?video=1", "low");
+  await qcheck("?quality=high", "high");
+  await qcheck("?quality=low", "low");
+
   // Enlaces internos rotos
   const fs = require("fs"), path = require("path"), root = path.join(__dirname, "..", "site");
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);

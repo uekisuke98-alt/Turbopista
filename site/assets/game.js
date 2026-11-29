@@ -15,6 +15,20 @@
     Math.random = function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
 
+  // ---------- Calidad gráfica ----------
+  // "low" en modo vídeo (grabación sin GPU) y en equipos flojos; "high" en el resto.
+  // Se puede forzar con ?quality=high|low
+  TP.quality = (function () {
+    var q = params.get("quality");
+    if (q === "high" || q === "low") return q;
+    if (TP.video) return "low";
+    var mem = navigator.deviceMemory, cores = navigator.hardwareConcurrency;
+    var smallTouch = ("ontouchstart" in window) && Math.min(screen.width, screen.height) < 420;
+    if ((mem && mem <= 4) || (cores && cores <= 4) || smallTouch) return "low";
+    return "high";
+  })();
+  document.documentElement.classList.add("q-" + TP.quality);
+
   // ---------- Guardado ----------
   TP.load = function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };
   TP.save = function (k, v) { if (TP.video) return; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
