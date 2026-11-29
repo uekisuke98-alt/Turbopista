@@ -153,7 +153,7 @@
     st.items.forEach(function(c){var x=lc(c.lane),s=Math.abs(Math.sin(st.t*5))*11+2;
       var cg=ctx.createRadialGradient(x-3,c.y-4,1,x,c.y,13);cg.addColorStop(0,'#fff6c2');cg.addColorStop(.5,'#ffd23f');cg.addColorStop(1,'#c8901a');
       ctx.beginPath();ctx.ellipse(x,c.y,s,12,0,0,7);ctx.fillStyle=cg;ctx.fill();ctx.strokeStyle='#9a6a0a';ctx.lineWidth=2;ctx.stroke();
-      var gl=ctx.createRadialGradient(x,c.y,0,x,c.y,26);gl.addColorStop(0,'rgba(255,220,90,.35)');gl.addColorStop(1,'rgba(255,220,90,0)');ctx.fillStyle=gl;ctx.fillRect(x-26,c.y-26,52,52)});
+      if(TP.quality==='high'){var gl=ctx.createRadialGradient(x,c.y,0,x,c.y,26);gl.addColorStop(0,'rgba(255,220,90,.35)');gl.addColorStop(1,'rgba(255,220,90,0)');ctx.fillStyle=gl;ctx.fillRect(x-26,c.y-26,52,52)}});
     st.cars.forEach(function(c){car(c.x,c.y,c.col,'#fff',false)});
     if(state!=='over'||Math.floor(st.over*10)%2)car(st.px,PY,me.color,me.stripe,true);
     // líneas de velocidad

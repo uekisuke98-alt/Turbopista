@@ -2,6 +2,19 @@
 // árboles, farolas, viñeta. Todo procedural (sin imágenes).
 (function () {
   var D = (window.TPDraw = {});
+  var STATS = { spriteHits: 0, spriteMisses: 0, vignettes: 0 };
+  D.stats = function () { return { spriteHits: STATS.spriteHits, spriteMisses: STATS.spriteMisses, vignettes: STATS.vignettes }; };
+  var LOW = window.TP && window.TP.quality === "low";
+  // Caché de dibujos: se pintan una vez en un lienzo aparte y luego solo se copian (mucho más rápido)
+  var sprites = {}, SS = Math.min(2, window.devicePixelRatio || 1) || 1;
+  if (window.TP && window.TP.video) SS = 2;
+  function sprite(key, w, h, paint) {
+    var c = sprites[key];
+    if (c) { STATS.spriteHits++; return c; }
+    STATS.spriteMisses++;
+    c = document.createElement("canvas"); c.width = Math.ceil(w * SS); c.height = Math.ceil(h * SS);
+    var x = c.getContext("2d"); x.scale(SS, SS); paint(x); sprites[key] = c; return c;
+  }
 
   function rr(ctx, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
@@ -28,14 +41,23 @@
     opts = opts || {};
     ctx.save();
     if (opts.angle) { ctx.translate(x, y + h / 2); ctx.rotate(opts.angle); ctx.translate(-x, -(y + h / 2)); }
-    var L = x - w / 2, cx = x;
-    // Haz de luz de los faros
-    if (opts.mine) {
+    // Haz de luz de los faros (en vivo, es transparente y barato)
+    if (opts.mine && !LOW) {
       var lg = ctx.createLinearGradient(0, y, 0, y - h * 2);
       lg.addColorStop(0, "rgba(255,248,200,.28)"); lg.addColorStop(1, "rgba(255,248,200,0)");
-      ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(cx - w * .4, y + 2); ctx.lineTo(cx + w * .4, y + 2);
-      ctx.lineTo(cx + w * 1.1, y - h * 2); ctx.lineTo(cx - w * 1.1, y - h * 2); ctx.fill();
+      ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(x - w * .4, y + 2); ctx.lineTo(x + w * .4, y + 2);
+      ctx.lineTo(x + w * 1.1, y - h * 2); ctx.lineTo(x - w * 1.1, y - h * 2); ctx.fill();
     }
+    var top = w * .45, SWd = h * 1.4, SHt = h * 1.2 + top;
+    var spr = sprite(["car", w, h, color, stripe, !!opts.mine, !!opts.brake].join("|"), SWd, SHt, function (c) {
+      paintCar(c, SWd / 2, top, w, h, color, stripe, opts);
+    });
+    ctx.drawImage(spr, x - SWd / 2, y - top, SWd, SHt);
+    ctx.restore();
+  };
+
+  function paintCar(ctx, x, y, w, h, color, stripe, opts) {
+    var L = x - w / 2, cx = x;
     // Sombra suave
     var sg = ctx.createRadialGradient(cx + 3, y + h / 2 + 5, 2, cx + 3, y + h / 2 + 5, h * .62);
     sg.addColorStop(0, "rgba(0,0,0,.45)"); sg.addColorStop(1, "rgba(0,0,0,0)");
@@ -79,8 +101,7 @@
     }
     // Retrovisores
     ctx.fillStyle = shade(color, -.3); ctx.fillRect(L - 3, gy + 2, 4, 5); ctx.fillRect(L + w - 1, gy + 2, 4, 5);
-    ctx.restore();
-  };
+  }
 
   // Patrón de asfalto (se genera una vez)
   var asphalt = null;
@@ -102,6 +123,11 @@
 
   // Árbol visto desde arriba
   D.tree = function (ctx, x, y, r, hue) {
+    r = Math.round(r); var hq = hue == null ? 120 : Math.round(hue / 5) * 5, size = r * 3.2;
+    var spr = sprite("tree|" + r + "|" + hq, size, size, function (c) { paintTree(c, size * .42, size * .42, r, hq); });
+    ctx.drawImage(spr, x - size * .42, y - size * .42, size, size);
+  };
+  function paintTree(ctx, x, y, r, hue) {
     var sg = ctx.createRadialGradient(x + r * .35, y + r * .35, r * .2, x + r * .35, y + r * .35, r * 1.1);
     sg.addColorStop(0, "rgba(0,0,0,.4)"); sg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = sg; ctx.beginPath(); ctx.arc(x + r * .35, y + r * .35, r * 1.1, 0, 7); ctx.fill();
@@ -111,23 +137,31 @@
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
     ctx.fillStyle = "hsla(" + h + ",50%,55%,.35)";
     ctx.beginPath(); ctx.arc(x - r * .3, y - r * .25, r * .35, 0, 7); ctx.fill();
-  };
+  }
 
   // Farola vista desde arriba. dir: 1 = brazo hacia la derecha, -1 = hacia la izquierda
   D.lamp = function (ctx, x, y, dir) {
     dir = dir || 1;
+    var spr = sprite("lamp|" + dir + "|" + LOW, 100, 72, function (c) { paintLamp(c, 50, 36, dir); });
+    ctx.drawImage(spr, x - 50, y - 36, 100, 72);
+  };
+  function paintLamp(ctx, x, y, dir) {
     var lx = x + dir * 22;
-    var glow = ctx.createRadialGradient(lx, y, 0, lx, y, 34);
-    glow.addColorStop(0, "rgba(255,230,160,.35)"); glow.addColorStop(1, "rgba(255,230,160,0)");
-    ctx.fillStyle = glow; ctx.fillRect(lx - 34, y - 34, 68, 68);
+    if (!LOW) {
+      var glow = ctx.createRadialGradient(lx, y, 0, lx, y, 34);
+      glow.addColorStop(0, "rgba(255,230,160,.35)"); glow.addColorStop(1, "rgba(255,230,160,0)");
+      ctx.fillStyle = glow; ctx.fillRect(lx - 34, y - 34, 68, 68);
+    }
     ctx.strokeStyle = "#555b63"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(lx, y); ctx.stroke();
     ctx.fillStyle = "#2a2e33"; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
     ctx.fillStyle = "#fff3c4"; ctx.fillRect(lx - 4, y - 2, 8, 4);
-  };
+  }
 
   // Viñeta (bordes oscurecidos) precalculada
   var vig = {};
   D.vignette = function (ctx, w, h, strength) {
+    if (LOW) return;
+    STATS.vignettes++;
     var key = w + "x" + h;
     if (!vig[key]) {
       var c = document.createElement("canvas"); c.width = w; c.height = h; var v = c.getContext("2d");

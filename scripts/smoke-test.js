@@ -52,6 +52,16 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
     await page.close();
   };
   await draw2d("autopista");
+  // Rendimiento 2D: los coches/árboles/farolas se dibujan una vez y se reutilizan; en calidad baja no hay viñeta
+  {
+    const page = await browser.newPage({ viewport: { width: 360, height: 640 } });
+    await page.goto(url + "juegos/autopista.html?video=1&bot=1&seed=3");
+    await page.waitForFunction(() => window.__tpReady);
+    const st = await page.evaluate(() => { for (let i = 0; i < 120; i++) window.__tpFrame(); return window.TPDraw.stats(); });
+    if (!(st.spriteHits > st.spriteMisses * 10)) problems.push(`draw2d: los sprites no se reutilizan (${JSON.stringify(st)})`);
+    if (st.vignettes !== 0) problems.push(`draw2d: en calidad baja no debería dibujarse la viñeta (${st.vignettes})`);
+    await page.close();
+  }
   await draw2d("derrape");
 
   // Rally 3D: misma semilla → misma carrera (la fábrica de vídeos depende de ello)
