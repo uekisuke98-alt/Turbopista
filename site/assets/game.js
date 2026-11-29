@@ -8,6 +8,12 @@
   TP.bot = params.has("bot");
   TP.video = params.has("video");
   if (TP.video) document.documentElement.classList.add("video");
+  // Semilla: con ?seed=N la partida es siempre idéntica (la fábrica de vídeos lo usa
+  // para elegir de antemano una partida con buen final)
+  if (params.has("seed")) {
+    var a = (parseInt(params.get("seed"), 10) || 1) >>> 0;
+    Math.random = function () { a = (a + 0x6D2B79F5) >>> 0; var t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
 
   // ---------- Guardado ----------
   TP.load = function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } };

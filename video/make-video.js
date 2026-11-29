@@ -84,7 +84,21 @@ function wrap(text, max) {
   const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(`${url}juegos/${game}.html?video=1&bot=1`);
+  // Rally 3D: probar semillas en simulación rápida y quedarnos con una victoria
+  let seed = Math.floor(Math.random() * 1e9);
+  if (game === "rally3d") {
+    const sim = await browser.newPage({ viewport: { width: 180, height: 320 } });
+    for (let k = 0; k < 10; k++) {
+      const s = Math.floor(Math.random() * 1e9);
+      await sim.goto(`${url}juegos/${game}.html?video=1&bot=1&seed=${s}`);
+      await sim.waitForFunction(() => window.__tpReady, null, { timeout: 30000 });
+      const r = await sim.evaluate(() => { for (let i = 0; i < 30 * 70; i++) { window.__tpFrame(); const d = window.__tpDebug(); if (d.fin) return d.fin; } return null; });
+      console.log(`  simulación ${k + 1}: ${r ? r.pl + "º en " + r.t + " s" : "sin terminar"}`);
+      if (r && r.pl === 1 && r.t < 48) { seed = s; break; }
+    }
+    await sim.close();
+  }
+  await page.goto(`${url}juegos/${game}.html?video=1&bot=1&seed=${seed}`);
   await page.waitForFunction(() => window.__tpReady, null, { timeout: 30000 });
   // Calentamiento: unos fotogramas sin grabar para que todo esté cargado
   await page.evaluate(() => { for (let i = 0; i < 3; i++) window.__tpFrame(); });

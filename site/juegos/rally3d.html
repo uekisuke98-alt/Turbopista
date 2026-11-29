@@ -18,6 +18,8 @@
   html.video .hud{font-size:22px;top:20px;left:20px}
   html.video .hud.r{left:auto;right:20px}
   html.video .pos{font-size:54px}
+  html.video .banner{font-size:34px;font-weight:800;padding:24px}
+  html.video .banner b{font-size:120px}
   .banner{position:absolute;left:0;right:0;top:40%;transform:translateY(-50%);background:rgba(0,0,0,.65);text-align:center;padding:16px;pointer-events:none}
   .banner b{display:block;font-size:52px;color:var(--acc2);line-height:1.1}
 </style>
@@ -290,6 +292,7 @@ function updateAI(c,dt){
   const diff=progress(c)-progress(player);
   if(!player.finished){if(diff>70)target*=.86;else if(diff<-90)target*=1.1}
   if(c.finished)target*=.6;
+  if(TP.video)target*=.86; // en los vídeos, rivales algo más lentos para que haya remontada
   c.v+=(target-c.v)*Math.min(1,1.4*dt);
   const prev=c.s;c.s+=c.v*dt/SEG;
   if(c.s>=N){c.s-=N;lapCross(c,1)}
