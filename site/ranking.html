@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ranking – Las mejores marcas | TurboPista</title>
+<meta name="description" content="Ranking de los mejores jugadores de Rally 3D, Autopista Infinita y Derrape Oval.">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="assets/style.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="index.html">Turbo<span>Pista</span></a>
+  <div class="right"><a class="coinbadge" href="garaje.html">🪙 <span data-coins>0</span></a><nav><a href="index.html#juegos">Juegos</a><a href="garaje.html">Garaje</a></nav></div>
+</header>
+<main>
+  <h1>🏆 Ranking</h1>
+  <p class="muted" id="mode"></p>
+  <div class="tabs" id="tabs"></div>
+  <ol class="board big" id="board"></ol>
+  <p style="margin-top:20px"><a class="btn" id="playLink" href="#">▶ Jugar y entrar en el ranking</a></p>
+</main>
+<footer>© <span id="year"></span> TurboPista · <a href="privacidad.html">Privacidad y cookies</a></footer>
+<script src="assets/game.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(function(){
+  document.getElementById('mode').textContent=TP.board.online?'Ranking mundial en directo.':'Ranking de este dispositivo.';
+  var tabs=document.getElementById('tabs'),ol=document.getElementById('board'),play=document.getElementById('playLink');
+  var cur=(location.hash||'#rally3d').slice(1);if(!TP.GAMES[cur])cur='rally3d';
+  function show(g){cur=g;history.replaceState(null,'','#'+g);play.href='juegos/'+g+'.html';
+    Array.prototype.forEach.call(tabs.children,function(b){b.classList.toggle('on',b.dataset.g===g)});
+    TP.renderBoard(ol,g,20,null);}
+  Object.keys(TP.GAMES).forEach(function(g){var b=document.createElement('button');b.textContent=TP.GAMES[g];b.dataset.g=g;b.onclick=function(){show(g)};tabs.appendChild(b)});
+  show(cur);
+})();
+</script>
+</body>
+</html>

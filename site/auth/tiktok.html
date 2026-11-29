@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Conectar TikTok | TurboPista</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<header class="top"><a class="logo" href="../index.html">Turbo<span>Pista</span></a></header>
+<main><article>
+  <h1>Conectar TikTok</h1>
+  <div id="ask">
+    <p class="muted">Página privada para conectar tu cuenta de TikTok con la fábrica de vídeos. Pega el <b>Client key</b> de tu app de developers.tiktok.com.</p>
+    <p><input id="key" placeholder="Client key" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:#0f1115;color:var(--txt)"></p>
+    <p><label><input type="checkbox" id="pub"> Pedir también permiso para publicar directamente (video.publish, requiere app auditada)</label></p>
+    <button class="btn" id="go">Conectar con TikTok</button>
+  </div>
+  <div id="got" class="hidden">
+    <p>✅ TikTok ha devuelto este código (caduca en pocos minutos):</p>
+    <p><textarea id="code" readonly rows="4" style="width:100%;padding:10px;border-radius:8px;background:#0f1115;color:var(--txt);border:1px solid var(--line)"></textarea></p>
+    <button class="btn" id="copy">Copiar código</button>
+    <p class="muted">Ahora ejecuta en tu ordenador:<br><code>node video/tiktok-token.js CODIGO</code><br>(mira las instrucciones completas en LEEME.md)</p>
+  </div>
+  <p id="err" style="color:#ff6b6b"></p>
+</article></main>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search),$=function(i){return document.getElementById(i)};
+  var redirect=location.origin+location.pathname;
+  if(q.get('error')){$('err').textContent='TikTok devolvió un error: '+q.get('error')+' '+(q.get('error_description')||'')}
+  if(q.get('code')){
+    var ok=false;try{ok=sessionStorage.getItem('tt_state')===q.get('state')}catch(e){}
+    if(!ok){$('err').textContent='El parámetro de seguridad (state) no coincide. Vuelve a empezar desde esta página.';return}
+    $('ask').classList.add('hidden');$('got').classList.remove('hidden');$('code').value=q.get('code');
+    $('copy').onclick=function(){navigator.clipboard.writeText(q.get('code'));this.textContent='¡Copiado!'};
+    history.replaceState(null,'',location.pathname);
+    return;
+  }
+  $('go').onclick=function(){
+    var key=$('key').value.trim();if(!key){$('err').textContent='Pega el Client key';return}
+    var state=Math.random().toString(36).slice(2)+Date.now().toString(36);
+    try{sessionStorage.setItem('tt_state',state)}catch(e){}
+    var scope='user.info.basic,video.upload'+($('pub').checked?',video.publish':'');
+    location.href='https://www.tiktok.com/v2/auth/authorize/?'+new URLSearchParams({client_key:key,scope:scope,response_type:'code',redirect_uri:redirect,state:state});
+  };
+})();
+</script>
+</body>
+</html>

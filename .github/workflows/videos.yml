@@ -1,0 +1,63 @@
+# Fábrica de vídeos: cada día graba una partida, la monta en vertical y la sube
+# a TikTok (como borrador o publicada) y a YouTube Shorts si están configurados.
+# El vídeo también queda descargable en la pestaña Actions → la ejecución → Artifacts.
+name: Vídeos diarios
+
+on:
+  schedule:
+    - cron: "37 16 * * *"   # todos los días a las 16:37 UTC (17:37 en España en invierno)
+  workflow_dispatch:
+    inputs:
+      game:
+        description: "Juego: rally3d, autopista, derrape (vacío = rota cada día)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg fonts-dejavu-core
+
+      - name: Grabar y montar el vídeo
+        run: node video/make-video.js --game "${{ inputs.game }}"
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+
+      - name: Guardar el vídeo (descargable 14 días)
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ github.run_number }}
+          path: |
+            video/out/*.mp4
+            video/out/*.txt
+          retention-days: 14
+
+      - name: Subir a TikTok
+        continue-on-error: true
+        run: node video/upload-tiktok.js
+        env:
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_MODE: ${{ vars.TIKTOK_MODE }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+
+      - name: Subir a YouTube Shorts
+        continue-on-error: true
+        run: node video/upload-youtube.js
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_PRIVACY: ${{ vars.YT_PRIVACY }}

@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Derrape Oval – Juego de carreras y drift gratis | TurboPista</title>
+<meta name="description" content="Juego de carreras con derrapes: completa 3 vueltas al óvalo en el menor tiempo. Gratis, sin descargas, en PC y móvil.">
+<meta property="og:title" content="Derrape Oval – ¿Bajas de 40 segundos?">
+<meta property="og:image" content="../icons/og.png">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../config.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../index.html">Turbo<span>Pista</span></a>
+  <div class="right"><a class="coinbadge" href="../garaje.html">🪙 <span data-coins>0</span></a><nav><a href="../index.html#juegos">Juegos</a><a href="../ranking.html">Ranking</a></nav></div>
+</header>
+<main>
+  <h1 style="text-align:center;margin:0 0 12px">🏁 Derrape Oval</h1>
+  <div class="game-wrap" id="wrap" style="max-width:860px">
+    <canvas id="c"></canvas>
+    <div class="gtools"><button class="iconbtn" id="mute"></button></div>
+    <div class="overlay" id="start">
+      <h2>Derrape Oval</h2>
+      <p>3 vueltas contra el reloj. Fuera del asfalto vas más lento.<br>Flechas / WASD · Espacio = freno de mano</p>
+      <button class="btn" id="play">▶ Jugar</button>
+      <p id="bestTxt" style="margin-top:14px"></p>
+    </div>
+    <div class="overlay hidden" id="over">
+      <h2>🏆 ¡Meta!</h2>
+      <div class="big" id="final">0.00 s</div>
+      <p id="overBest" style="margin-bottom:4px"></p>
+      <p class="reward" id="reward"></p>
+      <div style="margin-top:10px"><button class="btn" id="again">↻ Otra vez</button><button class="btn alt" id="share">Retar</button></div>
+      <div id="rank" style="width:100%"></div>
+    </div>
+  </div>
+  <div class="pad" id="pad" style="max-width:860px;margin-left:auto;margin-right:auto">
+    <div><button data-k="left">◀</button><button data-k="right">▶</button></div>
+    <div><button data-k="hand">✋</button><button data-k="down">▼</button><button data-k="up">▲</button></div>
+  </div>
+  <p class="help">Truco: suelta el acelerador y usa el freno de mano a la entrada de la curva para derrapar.</p>
+
+  <section style="max-width:760px;margin:30px auto 0">
+    <h2>Cómo jugar a Derrape Oval</h2>
+    <p>Acelera con ↑ (o W), frena y da marcha atrás con ↓ (o S) y gira con ← → (o A/D). El freno de mano (espacio) reduce el agarre y hace que el coche derrape. Completa tres vueltas al circuito en el menor tiempo posible: tu mejor marca se guarda automáticamente y puedes subirla al ranking.</p>
+    <p>Si quieres sentir los derrapes de verdad, mira nuestra <a href="../guias/mejores-volantes.html">guía para elegir volante de simulación</a>. Y si buscas algo en 3D, prueba <a href="rally3d.html">Rally 3D</a>.</p>
+  </section>
+</main>
+<footer>© <span id="year"></span> TurboPista · <a href="../privacidad.html">Privacidad y cookies</a></footer>
+<script src="../assets/game.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+(function(){
+  var cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=function(id){return document.getElementById(id)};
+  // En móvil vertical y en modo vídeo, el circuito se dibuja en vertical
+  var PORTRAIT=TP.video||(innerHeight>innerWidth&&innerWidth<700);
+  var W=PORTRAIT?520:860,H=PORTRAIT?860:520,CX=W/2,CY=H/2;
+  var ORX=PORTRAIT?235:400,ORY=PORTRAIT?400:235,IRX=PORTRAIT?95:250,IRY=PORTRAIT?250:95,LAPS=3;
+  if(PORTRAIT){$('wrap').style.maxWidth='440px';$('pad').style.maxWidth='440px'}
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  var keys={},best=TP.load('tp_derrape_best',0),st,state='menu',fx=new TP.Particles(),me=TP.car(),A=TP.audio;
+  $('bestTxt').textContent=best?('Mejor tiempo: '+best.toFixed(2)+' s'):'';
+  TP.muteButton($('mute'));
+  var MIDY=CY+(ORY+IRY)/2;
+
+  // Fondo pre-renderizado (más rápido)
+  var bg=document.createElement('canvas');bg.width=W*dpr;bg.height=H*dpr;var b=bg.getContext('2d');b.setTransform(dpr,0,0,dpr,0,0);
+  b.fillStyle='#3b8d3e';b.fillRect(0,0,W,H);b.fillStyle='rgba(0,0,0,.06)';for(var gx=0;gx<W;gx+=40)b.fillRect(gx,0,20,H);
+  b.beginPath();b.ellipse(CX,CY,ORX+8,ORY+8,0,0,7);b.fillStyle='#d62828';b.fill();b.setLineDash([18,18]);b.strokeStyle='#fff';b.lineWidth=8;b.stroke();b.setLineDash([]);
+  b.beginPath();b.ellipse(CX,CY,ORX,ORY,0,0,7);b.fillStyle='#45494f';b.fill();
+  b.beginPath();b.ellipse(CX,CY,IRX,IRY,0,0,7);b.fillStyle='#3b8d3e';b.fill();b.strokeStyle='#fff';b.lineWidth=4;b.stroke();
+  for(var i=0;i<8;i++)for(var j=0;j<2;j++){b.fillStyle=(i+j)%2?'#111':'#fff';b.fillRect(CX-6+j*6,CY+IRY+i*((ORY-IRY)/8),6,(ORY-IRY)/8)}
+  // árboles decorativos
+  for(var k=0;k<40;k++){var tx=Math.random()*W,ty=Math.random()*H;if(Math.pow((tx-CX)/(ORX+30),2)+Math.pow((ty-CY)/(ORY+30),2)<1&&Math.pow((tx-CX)/(IRX-20),2)+Math.pow((ty-CY)/(IRY-20),2)>1)continue;
+    b.fillStyle='rgba(0,0,0,.25)';b.beginPath();b.arc(tx+4,ty+4,12,0,7);b.fill();b.fillStyle='#1f5f2a';b.beginPath();b.arc(tx,ty,12,0,7);b.fill();b.fillStyle='#2d7a38';b.beginPath();b.arc(tx-3,ty-3,7,0,7);b.fill()}
+  var skidC=document.createElement('canvas');skidC.width=W*dpr;skidC.height=H*dpr;var sk=skidC.getContext('2d');sk.setTransform(dpr,0,0,dpr,0,0);
+
+  function reset(){st={x:CX+12,y:MIDY,h:Math.PI,vx:0,vy:0,sector:3,prog:-1,lap:0,time:0,started:false,lapStart:0,lapTimes:[],over:0,botHand:0};sk.clearRect(0,0,W,H);keys={}}
+  function onTrack(x,y){var o=Math.pow((x-CX)/ORX,2)+Math.pow((y-CY)/ORY,2),i=Math.pow((x-CX)/IRX,2)+Math.pow((y-CY)/IRY,2);return o<=1&&i>=1}
+  function angOf(x,y){return Math.atan2((y-CY)/ORY,(x-CX)/ORX)}
+  function sectorOf(x,y){var s=((angOf(x,y)-Math.PI/2)%(2*Math.PI)+4*Math.PI)%(2*Math.PI);return Math.floor(s/(Math.PI/2))%4}
+
+  function bot(){
+    var a=angOf(st.x,st.y)+.42,rx=(ORX+IRX)/2,ry=(ORY+IRY)/2;
+    var tx=CX+rx*Math.cos(a),ty=CY+ry*Math.sin(a);
+    var want=Math.atan2(ty-st.y,tx-st.x),d=want-st.h;
+    while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;
+    keys.left=d<-.06;keys.right=d>.06;
+    var sp=Math.hypot(st.vx,st.vy);
+    keys.up=!(Math.abs(d)>.5&&sp>4.5);
+    if(st.botHand>0){st.botHand--;keys.hand=true}else{keys.hand=false;if(Math.abs(d)>.35&&sp>5.5&&Math.random()<.06)st.botHand=10}
+  }
+
+  function update(dt){
+    var d=dt*60;
+    if(state==='over'){st.over-=dt;fx.update(dt);if(TP.video&&st.over<=0)start();return}
+    if(state!=='play')return;
+    if(TP.bot)bot();
+    var up=keys.up,dn=keys.down,str=(keys.right?1:0)-(keys.left?1:0);
+    if(!st.started&&(up||dn||str))st.started=true;
+    if(st.started)st.time+=dt;
+    var fx_=Math.cos(st.h),fy=Math.sin(st.h);
+    var fwd=st.vx*fx_+st.vy*fy;
+    st.h+=str*.05*Math.max(-1,Math.min(1,fwd/3.5))*d;
+    fx_=Math.cos(st.h);fy=Math.sin(st.h);
+    fwd=st.vx*fx_+st.vy*fy;var lat=-st.vx*fy+st.vy*fx_;
+    if(up)fwd+=.13*d;
+    if(dn)fwd-=(fwd>0?.28:.07)*d;
+    var on=onTrack(st.x,st.y);
+    fwd*=Math.pow(on?.986:.95,d);
+    if(fwd<-2.5)fwd=-2.5;
+    lat*=Math.pow(keys.hand?.985:.9,d);
+    if(keys.hand)fwd*=Math.pow(.99,d);
+    var drifting=Math.abs(lat)>1.4&&on;
+    if(drifting){
+      sk.fillStyle='rgba(20,20,20,.35)';
+      var rx=-fx_*9,ry=-fy*9,px=-fy*6,py=fx_*6;
+      sk.fillRect(st.x+rx+px-2,st.y+ry+py-2,4,4);sk.fillRect(st.x+rx-px-2,st.y+ry-py-2,4,4);
+      if(Math.random()<.7)fx.p.push({x:st.x+rx,y:st.y+ry,vx:(Math.random()-.5)*30,vy:(Math.random()-.5)*30,life:.7,max:.7,color:'rgba(230,230,230,.5)',size:10+Math.random()*8});
+    }
+    if(!on&&Math.hypot(st.vx,st.vy)>2&&Math.random()<.5)fx.p.push({x:st.x,y:st.y,vx:(Math.random()-.5)*40,vy:(Math.random()-.5)*40,life:.5,max:.5,color:'rgba(120,85,40,.7)',size:5});
+    A.skid.set(drifting);
+    st.vx=fwd*fx_-lat*fy;st.vy=fwd*fy+lat*fx_;
+    st.x+=st.vx*d;st.y+=st.vy*d;
+    if(st.x<10||st.x>W-10){st.x=Math.max(10,Math.min(W-10,st.x));st.vx*=-.4}
+    if(st.y<10||st.y>H-10){st.y=Math.max(10,Math.min(H-10,st.y));st.vy*=-.4}
+    A.engine.set(Math.min(1,Math.hypot(st.vx,st.vy)/8));
+    var s=sectorOf(st.x,st.y);
+    if(s!==st.sector){
+      if(s===(st.sector+1)%4)st.prog++;else if(s===(st.sector+3)%4)st.prog--;
+      st.sector=s;
+      if(st.prog>=4){st.prog-=4;st.lap++;var lt=st.time-st.lapStart;st.lapTimes.push(lt);st.lapStart=st.time;
+        if(st.lap>=LAPS)return finish();
+        fx.text(st.x,st.y-20,'Vuelta '+st.lap+': '+lt.toFixed(2)+' s','#fff');A.beep(660,.15,'square',.15)}
+    }
+    fx.update(dt);
+  }
+  function draw(){
+    ctx.drawImage(bg,0,0,W,H);ctx.drawImage(skidC,0,0,W,H);
+    fx.draw(ctx);
+    ctx.save();ctx.translate(st.x,st.y);ctx.rotate(st.h);
+    ctx.fillStyle='rgba(0,0,0,.35)';ctx.fillRect(-13,-5,30,16);
+    ctx.fillStyle='#111';ctx.fillRect(-12,-10,8,4);ctx.fillRect(6,-10,8,4);ctx.fillRect(-12,6,8,4);ctx.fillRect(6,6,8,4);
+    ctx.fillStyle=me.color;ctx.fillRect(-15,-8,30,16);
+    ctx.fillStyle='#8ecae6';ctx.fillRect(2,-6,6,12);
+    ctx.fillStyle=me.stripe;ctx.fillRect(-15,-2,17,4);ctx.fillRect(8,-2,7,4);
+    ctx.fillStyle='#fff6b0';ctx.fillRect(13,-7,2,4);ctx.fillRect(13,3,2,4);
+    ctx.restore();
+    ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(10,10,230,58);
+    ctx.fillStyle='#fff';ctx.font='bold 20px system-ui,sans-serif';ctx.textAlign='left';
+    ctx.fillText('Vuelta '+Math.min(st.lap+1,LAPS)+'/'+LAPS+'   '+st.time.toFixed(2)+' s',20,36);
+    ctx.font='14px system-ui,sans-serif';ctx.fillStyle='#ccc';
+    ctx.fillText(best?('Récord: '+best.toFixed(2)+' s'):'Sin récord todavía',20,58);
+    var sp=Math.hypot(st.vx,st.vy);ctx.textAlign='right';ctx.fillStyle='#fff';ctx.font='bold 22px system-ui,sans-serif';
+    ctx.fillText(Math.round(sp*22)+' km/h',W-16,H-16);
+    if(TP.video&&state==='over'){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,H/2-70,W,140);ctx.textAlign='center';ctx.fillStyle='#ffd23f';ctx.font='900 44px system-ui,sans-serif';ctx.fillText('¡META!',W/2,H/2-10);ctx.fillStyle='#fff';ctx.font='800 34px system-ui,sans-serif';ctx.fillText(st.time.toFixed(2)+' s',W/2,H/2+38)}
+  }
+  function start(){reset();me=TP.car();$('start').classList.add('hidden');$('over').classList.add('hidden');state='play';A.engine.start()}
+  function finish(){
+    state='over';st.over=2.2;A.engine.stop();A.skid.set(false);A.beep(523,.15,'square',.2);setTimeout(function(){A.beep(784,.3,'square',.2)},150);
+    fx.emit(st.x,st.y,40,'#ffd23f',220,1,6);
+    if(TP.video)return;
+    var t=Math.round(st.time*100)/100,rec=!best||t<best;if(rec){best=t;TP.save('tp_derrape_best',best)}
+    $('final').textContent=t.toFixed(2)+' s';
+    $('overBest').textContent=(rec?'🏆 ¡Nuevo récord! ':'Récord: '+best.toFixed(2)+' s · ')+'Vueltas: '+st.lapTimes.map(function(x){return x.toFixed(2)}).join(' / ');
+    TP.reward(Math.max(15,Math.round(70-2*t)),$("reward"));
+    TP.daily.report('derrape',t);
+    TP.rankForm($('rank'),'derrape',t);
+    $('over').classList.remove('hidden');
+  }
+  var KM={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',' ':'hand'};
+  addEventListener('keydown',function(e){if(e.target.tagName==='INPUT')return;if(KM[e.key]){keys[KM[e.key]]=true;e.preventDefault()}if(e.key==='Enter'&&state!=='play')start()});
+  addEventListener('keyup',function(e){if(KM[e.key])keys[KM[e.key]]=false});
+  document.querySelectorAll('.pad button').forEach(function(bt){
+    var k=bt.getAttribute('data-k');
+    var on=function(e){e.preventDefault();keys[k]=true;bt.classList.add('on')},off=function(e){e.preventDefault();keys[k]=false;bt.classList.remove('on')};
+    bt.addEventListener('pointerdown',on);bt.addEventListener('pointerup',off);bt.addEventListener('pointercancel',off);bt.addEventListener('pointerleave',off);
+  });
+  $('play').onclick=start;$('again').onclick=start;
+  $('share').onclick=function(){TP.share('¡He completado Derrape Oval en '+st.time.toFixed(2)+' s! ¿Lo mejoras?')};
+  reset();
+  if(TP.video||TP.bot)start();
+  window.__tpDebug=function(){return {state:state,lap:st.lap,t:+st.time.toFixed(2)}};
+  TP.loop(function(dt){update(dt);draw()});
+})();
+</script>
+</body>
+</html>

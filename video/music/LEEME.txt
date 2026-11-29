@@ -1,0 +1,4 @@
+Pon aquí archivos .mp3 de música LIBRE DE DERECHOS (por ejemplo de la
+Biblioteca de audio de YouTube o de Pixabay Music) y la fábrica elegirá uno al azar.
+Si la carpeta está vacía, se genera un ritmo sintético automáticamente.
+Consejo: en TikTok, si subes como borrador, añade un sonido en tendencia desde la app.

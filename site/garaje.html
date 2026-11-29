@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Garaje – Desbloquea coches | TurboPista</title>
+<meta name="description" content="Gasta las monedas que ganas jugando en coches nuevos para todos los juegos de TurboPista.">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="assets/style.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="index.html">Turbo<span>Pista</span></a>
+  <div class="right"><a class="coinbadge" href="garaje.html">🪙 <span data-coins>0</span></a><nav><a href="index.html#juegos">Juegos</a><a href="ranking.html">Ranking</a></nav></div>
+</header>
+<main>
+  <h1>🔧 Garaje</h1>
+  <p class="muted">Tienes <b style="color:var(--acc2)"><span data-coins>0</span> 🪙</b>. Gana monedas en los juegos y con el reto diario. El coche elegido se usa en todos los juegos.</p>
+  <div class="garage" id="garage"></div>
+</main>
+<footer>© <span id="year"></span> TurboPista · <a href="privacidad.html">Privacidad y cookies</a></footer>
+<script src="assets/game.js"></script>
+<script src="assets/site.js"></script>
+<script>
+(function(){
+  var box=document.getElementById('garage');
+  function drawCar(cv,car){
+    var ctx=cv.getContext('2d'),W=90,H=150,d=Math.min(devicePixelRatio||1,2);cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);
+    var x=25,y=20,w=40,h=110;
+    ctx.fillStyle='#111';[[x-4,y+16],[x+w-2,y+16],[x-4,y+h-36],[x+w-2,y+h-36]].forEach(function(p){ctx.fillRect(p[0],p[1],6,22)});
+    ctx.fillStyle=car.color;ctx.beginPath();ctx.roundRect(x,y,w,h,12);ctx.fill();
+    ctx.fillStyle='rgba(170,215,255,.9)';ctx.fillRect(x+6,y+22,w-12,20);ctx.fillStyle='rgba(170,215,255,.55)';ctx.fillRect(x+6,y+h-30,w-12,14);
+    ctx.fillStyle=car.stripe;ctx.fillRect(x+w/2-4,y+46,8,32);ctx.fillRect(x+w/2-4,y+3,8,14);
+    ctx.fillStyle='#fff6b0';ctx.fillRect(x+4,y,9,4);ctx.fillRect(x+w-13,y,9,4);
+  }
+  function render(){
+    box.innerHTML='';var own=TP.owned(),sel=TP.car().id,coins=TP.coins();
+    TP.CARS.forEach(function(car){
+      var d=document.createElement('div');d.className='card';
+      var cv=document.createElement('canvas');drawCar(cv,car);d.appendChild(cv);
+      var h=document.createElement('h3');h.textContent=car.name;d.appendChild(h);
+      var b=document.createElement('button');b.className='btn small';
+      if(car.id===sel){b.textContent='✓ En uso';b.className+=' alt';b.disabled=true}
+      else if(own.indexOf(car.id)>=0){b.textContent='Usar';b.onclick=function(){TP.select(car.id);render()}}
+      else{b.textContent=car.price+' 🪙';if(coins<car.price){b.className+=' alt';b.title='Te faltan '+(car.price-coins)+' monedas'}
+        b.onclick=function(){if(TP.buy(car.id)){TP.toast('🎉 ¡'+car.name+' desbloqueado!');render()}else TP.toast('Te faltan '+(car.price-TP.coins())+' monedas. ¡A jugar!')}}
+      d.appendChild(b);box.appendChild(d);
+    });
+  }
+  render();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TurboPista – Juegos de coches gratis online (3D y arcade)</title>
+<meta name="description" content="Juegos de coches gratis para jugar en el navegador, sin descargas: carreras 3D, derrapes y esquivar tráfico. Reto diario, garaje y ranking mundial.">
+<meta property="og:title" content="TurboPista – Juegos de coches gratis">
+<meta property="og:description" content="Carreras 3D, derrapes y arcade. Sin descargas. ¿Entras en el ranking?">
+<meta property="og:image" content="icons/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="assets/style.css">
+<script src="config.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="index.html">Turbo<span>Pista</span></a>
+  <div class="right">
+    <button class="btn small hidden" data-install>📲 Instalar app</button>
+    <a class="coinbadge" href="garaje.html">🪙 <span data-coins>0</span></a>
+    <nav><a href="#juegos">Juegos</a><a href="garaje.html">Garaje</a><a href="ranking.html">Ranking</a></nav>
+  </div>
+</header>
+<main>
+  <section class="hero">
+    <span class="tag">100% gratis · sin descargas · móvil y PC</span>
+    <h1>Juegos de coches gratis<br>para jugar ya</h1>
+    <p>Carreras en 3D, derrapes y esquivar tráfico, directamente en tu navegador. Gana monedas, desbloquea coches y entra en el ranking mundial.</p>
+    <a class="btn" href="juegos/rally3d.html">▶ Jugar a Rally 3D</a>
+  </section>
+
+  <div class="daily" id="daily">
+    <div><span class="tag">🎯 Reto diario</span><br><b id="dailyText"></b><br><small class="muted">Recompensa: <span id="dailyReward"></span> 🪙</small></div>
+    <a class="btn" id="dailyGo" href="#">Aceptar reto</a>
+  </div>
+
+  <h2 id="juegos">🎮 Juegos</h2>
+  <div class="grid">
+    <a class="card" href="juegos/rally3d.html">
+      <div class="thumb t4">🏎️</div>
+      <div class="body"><span class="tag">Nuevo · 3D</span><h3>Rally 3D</h3><p>Sales el último contra 3 rivales. Curvas, derrapes y 3 vueltas para remontar.</p></div>
+    </a>
+    <a class="card" href="juegos/autopista.html">
+      <div class="thumb t1">🚗</div>
+      <div class="body"><span class="tag">Arcade</span><h3>Autopista Infinita</h3><p>Esquiva el tráfico, pasa rozando y recoge monedas. ¿Hasta dónde llegas?</p></div>
+    </a>
+    <a class="card" href="juegos/derrape.html">
+      <div class="thumb t2">🏁</div>
+      <div class="body"><span class="tag">Contrarreloj</span><h3>Derrape Oval</h3><p>3 vueltas contra el reloj con física de derrape y freno de mano.</p></div>
+    </a>
+  </div>
+
+  <div class="grid" style="margin-top:16px">
+    <a class="card" href="garaje.html"><div class="body"><h3>🔧 Garaje</h3><p>Gasta tus monedas en coches nuevos. Se usan en todos los juegos.</p></div></a>
+    <a class="card" href="ranking.html"><div class="body"><h3>🏆 Ranking</h3><p>Las mejores marcas de cada juego. ¿Eres el más rápido?</p></div></a>
+  </div>
+
+  <h2 id="guias">📖 Guías</h2>
+  <div class="grid">
+    <a class="card" href="guias/mejores-volantes.html">
+      <div class="thumb t3">🕹️</div>
+      <div class="body"><span class="tag">Gaming</span><h3>Cómo elegir volante para PC y consola</h3><p>Force feedback, pedales, compatibilidad y qué comprar según tu presupuesto.</p></div>
+    </a>
+    <a class="card" href="guias/gadgets-coche.html">
+      <div class="thumb t1">📷</div>
+      <div class="body"><span class="tag">Coches</span><h3>Gadgets útiles para el coche</h3><p>Dashcam, compresor portátil, soporte de móvil y otros accesorios que sí merecen la pena.</p></div>
+    </a>
+  </div>
+</main>
+<footer>© <span id="year"></span> TurboPista · <a href="privacidad.html">Privacidad y cookies</a> · <a href="terminos.html">Términos</a><br>
+Como Afiliado de Amazon, obtengo ingresos por las compras adscritas que cumplen los requisitos aplicables.</footer>
+<script src="assets/game.js"></script>
+<script src="assets/site.js"></script>
+<script>
+  var c = TP.daily.today();
+  document.getElementById('dailyText').textContent = c.text;
+  document.getElementById('dailyReward').textContent = TP.daily.reward;
+  var go = document.getElementById('dailyGo');
+  go.href = 'juegos/' + c.game + '.html';
+  if (TP.daily.done()) { go.textContent = '✅ Completado'; go.classList.add('alt'); }
+</script>
+</body>
+</html>

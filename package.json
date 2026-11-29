@@ -1,0 +1,14 @@
+{
+  "name": "turbopista",
+  "private": true,
+  "description": "Web de juegos de coches + fábrica automática de vídeos para TikTok/Shorts",
+  "scripts": {
+    "start": "node video/serve.js 8080",
+    "test": "node scripts/smoke-test.js",
+    "video": "node video/make-video.js",
+    "tiktok:token": "node video/tiktok-token.js"
+  },
+  "devDependencies": {
+    "playwright": "1.49.1"
+  }
+}

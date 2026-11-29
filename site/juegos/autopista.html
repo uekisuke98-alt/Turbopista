@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Autopista Infinita – Juego de coches gratis online | TurboPista</title>
+<meta name="description" content="Esquiva el tráfico a toda velocidad en Autopista Infinita, un juego de coches gratis para jugar en el navegador, en móvil o PC. Sin descargas.">
+<meta property="og:title" content="Autopista Infinita – ¿Hasta dónde llegas?">
+<meta property="og:image" content="../icons/og.png">
+<meta name="theme-color" content="#0f1115">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../config.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="logo" href="../index.html">Turbo<span>Pista</span></a>
+  <div class="right"><a class="coinbadge" href="../garaje.html">🪙 <span data-coins>0</span></a><nav><a href="../index.html#juegos">Juegos</a><a href="../ranking.html">Ranking</a></nav></div>
+</header>
+<main>
+  <h1 style="text-align:center;margin:0 0 12px">🚗 Autopista Infinita</h1>
+  <div class="game-wrap" style="max-width:380px">
+    <canvas id="c"></canvas>
+    <div class="gtools"><button class="iconbtn" id="mute"></button></div>
+    <div class="overlay" id="start">
+      <h2>Autopista Infinita</h2>
+      <p>Esquiva coches, recoge monedas y pasa rozando<br>para ganar puntos extra.<br>← → o toca izquierda/derecha.</p>
+      <button class="btn" id="play">▶ Jugar</button>
+      <p id="bestTxt" style="margin-top:14px"></p>
+    </div>
+    <div class="overlay hidden" id="over">
+      <h2>💥 ¡Choque!</h2>
+      <div class="big" id="final">0</div>
+      <p id="overBest" style="margin-bottom:4px"></p>
+      <p class="reward" id="reward"></p>
+      <div style="margin-top:10px"><button class="btn" id="again">↻ Otra vez</button><button class="btn alt" id="share">Retar</button></div>
+      <div id="rank" style="width:100%"></div>
+    </div>
+  </div>
+  <p class="help">Rozar un coche sin chocar = +25 · Moneda = +50 y 🪙 para el <a href="../garaje.html">garaje</a></p>
+
+  <section style="max-width:760px;margin:30px auto 0">
+    <h2>Cómo jugar a Autopista Infinita</h2>
+    <p>Tu objetivo es recorrer la mayor distancia posible sin chocar. Cambia de carril con las flechas del teclado (o A/D). En el móvil, toca la mitad izquierda o derecha de la pantalla. Cada moneda suma 50 puntos y una moneda para comprar coches nuevos en el garaje. Si adelantas rozando a otro coche, ganas 25 puntos extra.</p>
+    <p>¿Quieres más? Prueba <a href="rally3d.html">Rally 3D</a> o <a href="derrape.html">Derrape Oval</a>, o mira nuestra <a href="../guias/mejores-volantes.html">guía de volantes para jugar</a>.</p>
+  </section>
+</main>
+<footer>© <span id="year"></span> TurboPista · <a href="../privacidad.html">Privacidad y cookies</a></footer>
+<script src="../assets/game.js"></script>
+<script src="../assets/site.js"></script>
+<script>
+(function(){
+  var cv=document.getElementById('c'),ctx=cv.getContext('2d'),$=function(id){return document.getElementById(id)};
+  var W=360,H=640,L=4,LW=W/L,PY=H-140,CW=40,CH=72;
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+  var TRAFFIC=['#e63946','#f4a261','#2a9d8f','#8338ec','#3a86ff','#adb5bd','#06d6a0','#f1faee'];
+  var best=TP.load('tp_autopista_best',0),st,state='menu',fx=new TP.Particles(),me=TP.car(),A=TP.audio;
+  $('bestTxt').textContent=best?('Récord: '+best):'';
+  TP.muteButton($('mute'));
+
+  function lc(l){return l*LW+LW/2}
+  function reset(){st={lane:1,px:lc(1),t:0,dist:0,bonus:0,coins:0,cars:[],items:[],spawn:1,cspawn:1.5,line:0,shake:0,flash:0,over:0,botThink:0,botLook:150+Math.random()*120}}
+  function speed(){return 300+st.t*7}  // px/s
+  function score(){return Math.floor(st.dist/10)+st.bonus}
+
+  function spawnCar(){
+    var busy={};st.cars.forEach(function(c){if(c.y<CH*2.4)busy[c.lane]=1});
+    var free=[];for(var i=0;i<L;i++)if(!busy[i])free.push(i);
+    if(free.length<2)return;
+    var lane=free[Math.floor(Math.random()*free.length)];
+    st.cars.push({lane:lane,x:lc(lane),y:-CH,v:60+Math.random()*150,col:TRAFFIC[Math.floor(Math.random()*TRAFFIC.length)],passed:false,
+      // algunos coches cambian de carril
+      shift:Math.random()<Math.min(.35,st.t/90)?(Math.random()<.5?-1:1):0,shiftAt:120+Math.random()*200});
+  }
+
+  function bot(dt){
+    st.botThink-=dt;if(st.botThink>0)return;st.botThink=.12+Math.random()*.1;
+    function clear(l){
+      if(l<0||l>=L)return -1;var d=9999;
+      st.cars.forEach(function(c){if(Math.abs(c.x-lc(l))<CW&&c.y<PY+CH&&c.y>PY-600){var g=PY-c.y;if(c.y>PY-CH-10&&c.y<PY+CH+10)g=-1;if(g<d)d=g}});
+      return d;
+    }
+    var cur=clear(st.lane);
+    if(cur<st.botLook){
+      var a=clear(st.lane-1),b=clear(st.lane+1);
+      if(a>cur||b>cur)st.lane+=(a>b?-1:1);
+    } else {
+      var coin=st.items.filter(function(c){return c.y<PY&&c.y>PY-300})[0];
+      if(coin&&coin.lane!==st.lane){var dir=coin.lane>st.lane?1:-1;if(clear(st.lane+dir)>220)st.lane+=dir}
+    }
+    if(Math.random()<.05)st.botLook=110+Math.random()*160;
+  }
+
+  function update(dt){
+    if(state==='over'){st.over-=dt;fx.update(dt);if(TP.video&&st.over<=0)start();return}
+    if(state!=='play')return;
+    if(TP.bot)bot(dt);
+    st.t+=dt;var sp=speed();
+    st.dist+=sp*dt;st.line=(st.line+sp*dt)%80;
+    st.px+=(lc(st.lane)-st.px)*Math.min(1,16*dt);
+    if((st.spawn-=dt)<=0){spawnCar();st.spawn=Math.max(.28,.9-st.t/90)}
+    if((st.cspawn-=dt)<=0){st.items.push({lane:Math.floor(Math.random()*L),y:-20});st.cspawn=1.1+Math.random()*1.4}
+    st.cars.forEach(function(c){
+      c.y+=(sp-c.v)*dt;
+      if(c.shift&&c.y>c.shiftAt){var nl=c.lane+c.shift;if(nl>=0&&nl<L)c.lane=nl;c.shift=0}
+      c.x+=(lc(c.lane)-c.x)*Math.min(1,4*dt);
+      if(!c.passed&&c.y>PY+CH){c.passed=true;var gap=Math.abs(c.x-st.px);
+        if(gap<LW*1.15){st.bonus+=25;fx.text(st.px,PY-10,'¡Por los pelos! +25','#7df9ff');A.beep(1200,.06,'triangle',.12)}}
+    });
+    st.cars=st.cars.filter(function(c){return c.y<H+CH});
+    st.items=st.items.filter(function(c){
+      c.y+=sp*dt;
+      if(Math.abs(lc(c.lane)-st.px)<30&&Math.abs(c.y-(PY+CH/2))<45){st.bonus+=50;st.coins++;fx.emit(lc(c.lane),c.y,14,'#ffd23f',160,.5,5);fx.text(lc(c.lane),c.y-20,'+50');A.coin();return false}
+      return c.y<H+20});
+    if(Math.random()<.6)fx.p.push({x:st.px+(Math.random()-.5)*20,y:PY+CH+2,vx:(Math.random()-.5)*20,vy:80+Math.random()*60,life:.3,max:.3,color:'rgba(200,200,200,.6)',size:5});
+    fx.update(dt);
+    A.engine.set(Math.min(1,(sp-300)/600));
+    for(var i=0;i<st.cars.length;i++){var c=st.cars[i];
+      if(Math.abs(c.x-st.px)<CW-6&&Math.abs(c.y-PY)<CH-8)return gameOver()}
+  }
+
+  function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+  function car(x,y,col,stripe,mine){
+    ctx.fillStyle='rgba(0,0,0,.35)';rr(x-CW/2+4,y+6,CW,CH,9);ctx.fill();
+    ctx.fillStyle='#111';[[-CW/2-3,10],[CW/2-3,10],[-CW/2-3,CH-24],[CW/2-3,CH-24]].forEach(function(w){ctx.fillRect(x+w[0],y+w[1],6,16)});
+    ctx.fillStyle=col;rr(x-CW/2,y,CW,CH,9);ctx.fill();
+    var g=ctx.createLinearGradient(x-CW/2,0,x+CW/2,0);g.addColorStop(0,'rgba(255,255,255,.25)');g.addColorStop(.5,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,0,0,.2)');
+    ctx.fillStyle=g;rr(x-CW/2,y,CW,CH,9);ctx.fill();
+    ctx.fillStyle='rgba(170,215,255,.9)';rr(x-CW/2+6,y+(mine?14:CH-28),CW-12,14,4);ctx.fill();
+    ctx.fillStyle='rgba(170,215,255,.55)';rr(x-CW/2+6,y+(mine?CH-22:12),CW-12,10,3);ctx.fill();
+    if(mine){ctx.fillStyle=stripe;ctx.fillRect(x-3,y+30,6,24);ctx.fillRect(x-3,y+2,6,10)}
+    ctx.fillStyle=mine?'#fff6b0':'#ff4d4d';ctx.fillRect(x-CW/2+4,y+(mine?0:CH-4),8,4);ctx.fillRect(x+CW/2-12,y+(mine?0:CH-4),8,4);
+    if(mine){var lg=ctx.createLinearGradient(0,y,0,y-140);lg.addColorStop(0,'rgba(255,250,200,.25)');lg.addColorStop(1,'rgba(255,250,200,0)');ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(x-16,y);ctx.lineTo(x+16,y);ctx.lineTo(x+40,y-140);ctx.lineTo(x-40,y-140);ctx.fill()}
+  }
+  function draw(){
+    ctx.save();
+    if(st.shake>0){ctx.translate((Math.random()-.5)*st.shake,(Math.random()-.5)*st.shake);st.shake*=.9}
+    ctx.fillStyle='#3d4148';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(255,255,255,.03)';for(var y0=-80+st.line;y0<H;y0+=40)ctx.fillRect(0,y0,W,2);
+    ctx.fillStyle='#2f7d32';ctx.fillRect(0,0,6,H);ctx.fillRect(W-6,0,6,H);
+    ctx.fillStyle='#e9ecef';
+    for(var l=1;l<L;l++)for(var y=-80+st.line;y<H;y+=80)ctx.fillRect(l*LW-2,y,4,40);
+    st.items.forEach(function(c){var x=lc(c.lane),s=Math.abs(Math.sin(st.t*5))*11+2;ctx.beginPath();ctx.ellipse(x,c.y,s,12,0,0,7);ctx.fillStyle='#ffd23f';ctx.fill();ctx.strokeStyle='#b8860b';ctx.lineWidth=2;ctx.stroke()});
+    st.cars.forEach(function(c){car(c.x,c.y,c.col,'#fff',false)});
+    if(state!=='over'||Math.floor(st.over*10)%2)car(st.px,PY,me.color,me.stripe,true);
+    fx.draw(ctx);
+    ctx.restore();
+    if(st.flash>0){ctx.fillStyle='rgba(255,255,255,'+st.flash+')';ctx.fillRect(0,0,W,H);st.flash=Math.max(0,st.flash-.05)}
+    ctx.fillStyle='rgba(0,0,0,.5)';rr(8,8,150,38,10);ctx.fill();
+    ctx.fillStyle='#fff';ctx.font='bold 22px system-ui,sans-serif';ctx.textAlign='left';ctx.fillText('🏁 '+score(),18,35);
+    ctx.textAlign='right';ctx.font='bold 16px system-ui,sans-serif';ctx.fillText(Math.round(speed()/3)+' km/h',W-12,30);
+    if(TP.video&&state==='over'){ctx.fillStyle='rgba(0,0,0,.6)';ctx.fillRect(0,H/2-70,W,140);ctx.textAlign='center';ctx.fillStyle='#ff5a36';ctx.font='900 40px system-ui,sans-serif';ctx.fillText('¡CHOQUE!',W/2,H/2-12);ctx.fillStyle='#ffd23f';ctx.font='900 34px system-ui,sans-serif';ctx.fillText(score()+' puntos',W/2,H/2+36)}
+  }
+  function start(){reset();me=TP.car();$('start').classList.add('hidden');$('over').classList.add('hidden');state='play';A.engine.start()}
+  function gameOver(){
+    state='over';st.over=TP.video?1.6:.4;st.shake=14;st.flash=.6;A.crash();A.engine.stop();
+    fx.emit(st.px,PY+CH/2,40,'#ff7b00',260,.8,6);fx.emit(st.px,PY+CH/2,25,'#555',180,1,8);
+    if(TP.video)return;
+    var s=score(),rec=s>best;if(rec){best=s;TP.save('tp_autopista_best',best)}
+    $('final').textContent=s;$('overBest').textContent=rec?'🏆 ¡Nuevo récord!':'Récord: '+best;
+    TP.reward(st.coins+Math.floor(s/250),$('reward'));
+    TP.daily.report('autopista',s);
+    TP.rankForm($('rank'),'autopista',s);
+    setTimeout(function(){$('over').classList.remove('hidden')},500);
+  }
+  function move(d){if(state==='play'&&!TP.bot)st.lane=Math.max(0,Math.min(L-1,st.lane+d))}
+  addEventListener('keydown',function(e){
+    if(e.target.tagName==='INPUT')return;
+    if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A'){move(-1);e.preventDefault()}
+    if(e.key==='ArrowRight'||e.key==='d'||e.key==='D'){move(1);e.preventDefault()}
+    if((e.key===' '||e.key==='Enter')&&state!=='play'){start();e.preventDefault()}
+  });
+  cv.addEventListener('pointerdown',function(e){var r=cv.getBoundingClientRect();move(e.clientX-r.left<r.width/2?-1:1)});
+  $('play').onclick=start;$('again').onclick=start;
+  $('share').onclick=function(){TP.share('¡He hecho '+score()+' puntos en Autopista Infinita! ¿Me superas?')};
+  reset();
+  if(TP.video||TP.bot)start();
+  window.__tpDebug=function(){return {state:state,score:score(),t:st.t}};
+  TP.loop(function(dt){update(dt);draw()});
+})();
+</script>
+</body>
+</html>
