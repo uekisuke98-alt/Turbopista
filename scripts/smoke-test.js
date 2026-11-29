@@ -52,6 +52,7 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
     await page.close();
   };
   await draw2d("autopista");
+  await draw2d("derrape");
 
   // Rally 3D: misma semilla → misma carrera (la fábrica de vídeos depende de ello)
   const simRally = async (seed) => {
