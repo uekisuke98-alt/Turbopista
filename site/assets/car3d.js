@@ -113,36 +113,92 @@ export function createCars(THREE, { HQ, canvasTex }) {
     return { group: g, wheels, frontWheels: front, type, body: [body, glass], neon, dispose: () => own.forEach((m) => m.dispose && m.dispose()) };
   }
 
-  // Interior: salpicadero con volante y cuadro de instrumentos (para la cámara de cabina)
-  function makeCockpit(color) {
+  // Interior detallado (cámara de cabina). Conducción a la IZQUIERDA: en coordenadas del coche, +x es la izquierda.
+  // drawScreen(ctx, w, h): dibuja la pantalla central (mapa del circuito, etc.)
+  const DX = .38;
+  function makeCockpit(color, drawScreen) {
     const g = new THREE.Group(), own = [];
-    const dashM = new THREE.MeshStandardMaterial({ color: '#16181d', roughness: .7 }); own.push(dashM);
-    const trimM = new THREE.MeshStandardMaterial({ color: '#2a2e36', roughness: .5, metalness: .3 }); own.push(trimM);
-    const hoodM = new THREE.MeshStandardMaterial({ color, metalness: .2, roughness: .35 }); own.push(hoodM);
-    const add = (gg, mat, x, y, z) => { const m = new THREE.Mesh(gg, mat); m.position.set(x, y, z); g.add(m); return m; };
-    add(new THREE.BoxGeometry(2.0, .28, .6), dashM, 0, .9, .8);
-    add(new THREE.BoxGeometry(.78, .05, .16), dashM, -.38, 1.25, .7); // visera del cuadro
-    const hood = add(new THREE.BoxGeometry(1.9, .06, 1.7), hoodM, 0, .96, 1.85); hood.rotation.x = .1;
-    [-1, 1].forEach((sd) => { const pil = add(new THREE.BoxGeometry(.07, .9, .07), trimM, sd * .92, 1.42, .55); pil.rotation.x = -.62; pil.rotation.z = sd * .12; });
-    add(new THREE.BoxGeometry(1.95, .05, .08), trimM, 0, 1.86, .3); // marco superior del parabrisas
-    // cuadro de instrumentos dibujado en un lienzo
+    const T = (w, h, paint) => { const t = canvasTex(w, h, paint); own.push(t); return t; };
+    const M = (o) => { const m = new THREE.MeshStandardMaterial(o); own.push(m); return m; };
+    const add = (gg, mat, x, y, z, parent = g) => { const m = new THREE.Mesh(gg, mat); m.position.set(x, y, z); parent.add(m); return m; };
+    // texturas: salpicadero con grano y costura, piel del volante, fibra de carbono
+    const dashTex = T(256, 128, (c, w, h) => { c.fillStyle = '#1b1e24'; c.fillRect(0, 0, w, h); for (let i = 0; i < 1800; i++) { c.fillStyle = `rgba(255,255,255,${Math.random() * .04})`; c.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+      c.setLineDash([6, 5]); c.strokeStyle = '#ff5a36'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, h * .78); c.lineTo(w, h * .78); c.stroke(); });
+    const carbonTex = T(64, 64, (c) => { for (let y = 0; y < 64; y += 8) for (let x = 0; x < 64; x += 8) { c.fillStyle = ((x + y) / 8) % 2 ? '#2b2e35' : '#17191d'; c.fillRect(x, y, 8, 8); c.fillStyle = 'rgba(255,255,255,.06)'; c.fillRect(x, y, 8, 2); } });
+    carbonTex.wrapS = carbonTex.wrapT = THREE.RepeatWrapping; carbonTex.repeat.set(4, 2);
+    const leatherTex = T(128, 32, (c, w, h) => { c.fillStyle = '#141416'; c.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { c.fillStyle = `rgba(255,255,255,${Math.random() * .05})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 1); } c.fillStyle = '#ff5a36'; c.fillRect(w * .47, 0, w * .06, h); });
+    const dashM = M({ map: dashTex, roughness: .8 }), softM = M({ color: '#24272e', roughness: .75 }), trimM = M({ color: '#3a3f48', roughness: .35, metalness: .7 });
+    const carbonM = M({ map: carbonTex, roughness: .35, metalness: .4 }), blackM = M({ color: '#0c0d10', roughness: .6 }), alu = M({ color: '#c9ced6', roughness: .2, metalness: 1 });
+    const paintM = M({ color, metalness: .2, roughness: .35 }), accentM = M({ color: '#b8462e', roughness: .5 });
+    // salpicadero curvado (perfil extruido a lo ancho)
+    const prof = new THREE.Shape(); [[.42, .66], [.42, .95], [.5, 1.07], [.7, 1.13], [1.1, 1.1], [1.18, .98], [1.18, .66]].forEach(([z, y], i) => i ? prof.lineTo(z, y) : prof.moveTo(z, y)); prof.closePath();
+    const dashG = new THREE.ExtrudeGeometry(prof, { depth: 2.0, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 2 }); dashG.translate(0, 0, -1.0); dashG.rotateY(-Math.PI / 2); own.push(dashG);
+    add(dashG, dashM, 0, 0, 0);
+    add(new THREE.BoxGeometry(1.9, .05, .03), carbonM, 0, 1.0, .41); // moldura de carbono
+    // capó con abultamiento, visto por el parabrisas
+    const hood = add(new THREE.BoxGeometry(1.9, .06, 1.7), paintM, 0, .98, 1.95); hood.rotation.x = .1;
+    const bulge = add(new THREE.BoxGeometry(.7, .06, 1.2), paintM, 0, 1.03, 1.85); bulge.rotation.x = .08;
+    // pilares A, marco del parabrisas, techo y parasoles
+    [-1, 1].forEach((sd) => { const pil = add(new THREE.BoxGeometry(.08, .95, .09), blackM, sd * .9, 1.43, .62); pil.rotation.x = -.62; pil.rotation.z = sd * .12; });
+    add(new THREE.BoxGeometry(1.95, .05, .08), blackM, 0, 1.86, .3);
+    add(new THREE.BoxGeometry(1.95, .03, 1.1), softM, 0, 1.9, -.25);
+    add(new THREE.BoxGeometry(.6, .03, .26), softM, DX, 1.85, .2).rotation.x = .25;
+    add(new THREE.BoxGeometry(.6, .03, .26), softM, -DX, 1.85, .2).rotation.x = .25;
+    // retrovisor interior
+    add(new THREE.BoxGeometry(.04, .1, .03), blackM, 0, 1.8, .26); add(new THREE.BoxGeometry(.34, .09, .03), blackM, 0, 1.72, .27);
+    const mirrorM = M({ color: '#9fb6cc', metalness: 1, roughness: .05 });
+    add(new THREE.PlaneGeometry(.31, .07), mirrorM, 0, 1.72, .255).rotation.y = Math.PI;
+    // paneles de puerta y retrovisores exteriores
+    [-1, 1].forEach((sd) => {
+      add(new THREE.BoxGeometry(.06, .5, 1.5), softM, sd * .99, .95, -.1); add(new THREE.BoxGeometry(.12, .05, .7), trimM, sd * .95, 1.0, -.1);
+      add(new THREE.BoxGeometry(.02, .02, 1.3), accentM, sd * .965, 1.2, -.05);
+      const mh = add(new THREE.BoxGeometry(.18, .13, .1), paintM, sd * 1.12, 1.27, .55); const mg = add(new THREE.PlaneGeometry(.15, .1), mirrorM, sd * 1.12, 1.27, .495); mg.rotation.y = Math.PI; mh.rotation.y = sd * .2;
+    });
+    // rejillas de aire: redondas a los lados, rectangulares en el centro
+    [[DX + .55, 1.0], [-DX - .55, 1.0]].forEach(([x, y]) => { const r = add(new THREE.TorusGeometry(.065, .015, 8, 20), alu, x, y, .43); r.rotation.y = Math.PI;
+      add(new THREE.CircleGeometry(.06, 20), blackM, x, y, .435).rotation.y = Math.PI; for (let k = -1; k <= 1; k++) add(new THREE.BoxGeometry(.11, .008, .01), trimM, x, y + k * .025, .43); });
+    [-.1, .1].forEach((x) => { add(new THREE.BoxGeometry(.16, .06, .02), blackM, x, 1.0, .42); for (let k = 0; k < 3; k++) add(new THREE.BoxGeometry(.15, .006, .01), alu, x, .985 + k * .015, .41); });
+    // consola central con pantalla, botones y palanca de cambios
+    const con = add(new THREE.BoxGeometry(.36, .45, .55), carbonM, 0, .62, .25); con.rotation.x = -.2;
+    const scv = document.createElement('canvas'); scv.width = 256; scv.height = 160; const sctx = scv.getContext('2d');
+    const stex = new THREE.CanvasTexture(scv); stex.colorSpace = THREE.SRGBColorSpace; own.push(stex);
+    const screen = add(new THREE.PlaneGeometry(.34, .21), M({ map: stex, emissive: '#ffffff', emissiveMap: stex, emissiveIntensity: .9, roughness: .2 }), 0, .92, .4); screen.rotation.y = Math.PI; screen.rotation.x = .35;
+    add(new THREE.BoxGeometry(.37, .24, .02), blackM, 0, .92, .41).rotation.x = -.35;
+    ['#ff5a36', '#3ad0ff', '#ffd23f', '#7be495'].forEach((col, k) => add(new THREE.CylinderGeometry(.014, .014, .02, 10), M({ color: col, emissive: col, emissiveIntensity: .6 }), -.09 + k * .06, .78, .33).rotation.x = Math.PI / 2 - .3);
+    const lever = add(new THREE.CylinderGeometry(.012, .016, .18, 8), alu, 0, .9, .05); lever.rotation.x = -.25;
+    add(new THREE.SphereGeometry(.045, 14, 10), M({ color: '#111', roughness: .4 }), 0, .99, .03);
+    add(new THREE.CylinderGeometry(.06, .07, .03, 14), M({ color: '#111', roughness: .9 }), 0, .82, .07);
+    // cuadro de instrumentos con capota
     const cv = document.createElement('canvas'); cv.width = 512; cv.height = 200; const cx = cv.getContext('2d');
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; own.push(tex);
-    const panelM = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }); own.push(panelM);
-    const panel = add(new THREE.PlaneGeometry(.7, .27), panelM, -.38, 1.1, .56); panel.rotation.y = Math.PI; panel.rotation.x = .3;
-    // volante
-    const wheel = new THREE.Group(); wheel.position.set(-.38, .93, .3); wheel.rotation.x = -.5; g.add(wheel);
-    const wm = new THREE.MeshStandardMaterial({ color: '#111', roughness: .6 }); own.push(wm);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(.18, .024, 8, 28), wm); wheel.add(rim);
-    [0, 2.1, -2.1].forEach((a) => { const sp = new THREE.Mesh(new THREE.BoxGeometry(.18, .03, .02), wm); sp.position.set(Math.cos(a + Math.PI / 2) * .09, Math.sin(a + Math.PI / 2) * .09 - .02, 0); sp.rotation.z = a + Math.PI / 2; wheel.add(sp); });
-    const mark = new THREE.Mesh(new THREE.BoxGeometry(.04, .03, .03), new THREE.MeshBasicMaterial({ color: '#ff5a36' })); mark.position.y = .18; wheel.add(mark);
+    const panel = add(new THREE.PlaneGeometry(.7, .27), M({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 1, roughness: .3 }), DX, 1.16, .58); panel.rotation.y = Math.PI; panel.rotation.x = .22;
+    const visor = add(new THREE.BoxGeometry(.78, .04, .22), softM, DX, 1.31, .66); visor.rotation.x = -.15; // visera del cuadro
+    [-1, 1].forEach((sd) => add(new THREE.BoxGeometry(.03, .3, .22), softM, DX + sd * .38, 1.17, .66));
+    add(new THREE.BoxGeometry(.78, .3, .04), softM, DX, 1.15, .7); // fondo del cuadro
+    // volante de piel: aro, botones, centro con logo y levas de cambio
+    const wheel = new THREE.Group(); wheel.position.set(DX, .93, .3); wheel.rotation.x = -.5; g.add(wheel);
+    const leather = M({ map: leatherTex, roughness: .7 });
+    add(new THREE.TorusGeometry(.18, .03, 12, 40), leather, 0, 0, 0, wheel);
+    const hubTex = T(64, 64, (c) => { c.fillStyle = '#16171a'; c.fillRect(0, 0, 64, 64); c.strokeStyle = '#ff5a36'; c.lineWidth = 6; c.beginPath(); c.arc(32, 32, 20, 0, 7); c.stroke(); c.fillStyle = '#ff5a36'; c.beginPath(); c.arc(32, 32, 7, 0, 7); c.fill(); });
+    const hub = add(new THREE.CylinderGeometry(.07, .075, .05, 20), M({ map: hubTex, roughness: .5 }), 0, -.02, -.01, wheel); hub.rotation.x = Math.PI / 2;
+    [[0, -.1, .06, .1, 0], [-.11, -.01, .13, .05, .15], [.11, -.01, .13, .05, -.15]].forEach(([x, y, w, h, r]) => { const sp = add(new THREE.BoxGeometry(w, h, .025), M({ color: '#1c1d21', roughness: .5 }), x, y, 0, wheel); sp.rotation.z = r; });
+    [[-.11, .01, '#ff5a36'], [-.08, -.02, '#3ad0ff'], [.11, .01, '#ffd23f'], [.08, -.02, '#7be495']].forEach(([x, y, col]) => add(new THREE.CylinderGeometry(.011, .011, .02, 8), M({ color: col, emissive: col, emissiveIntensity: .7 }), x, y, -.015, wheel).rotation.x = Math.PI / 2);
+    add(new THREE.BoxGeometry(.04, .03, .03), M({ color: '#ff5a36' }), 0, .18, 0, wheel);
+    [-1, 1].forEach((sd) => add(new THREE.BoxGeometry(.06, .13, .01), alu, sd * .14, .05, .05, wheel));
+    add(new THREE.CylinderGeometry(.03, .04, .3, 10), blackM, 0, 0, .16, wheel).rotation.x = Math.PI / 2; // columna
+    // luces de cambio de marcha (encima del cuadro)
+    // luces de cambio de marcha en la parte alta del volante
+    const leds = []; for (let i = 0; i < 9; i++) { const col = i < 3 ? '#39ff88' : i < 6 ? '#ffd23f' : '#ff2a2a'; const m = M({ color: '#222', emissive: col, emissiveIntensity: 0 });
+      leds.push(m); add(new THREE.BoxGeometry(.016, .012, .012), m, -.064 + i * .016, .125, -.02, wheel); }
+    add(new THREE.BoxGeometry(.16, .025, .02), blackM, 0, .125, -.008, wheel);
     const GEARS = [0, 45, 80, 118, 160, 205, 9999];
-    let rpmS = 0;
+    let rpmS = 0, frame = 0;
     function dialArc(x, y, r, k, col, max, label, red) {
       cx.lineCap = 'round'; cx.lineWidth = 10; cx.strokeStyle = 'rgba(255,255,255,.12)'; cx.beginPath(); cx.arc(x, y, r, Math.PI * .75, Math.PI * 2.25); cx.stroke();
       if (red) { cx.strokeStyle = 'rgba(255,40,40,.7)'; cx.beginPath(); cx.arc(x, y, r, Math.PI * (.75 + 1.5 * red), Math.PI * 2.25); cx.stroke(); }
       cx.strokeStyle = col; cx.beginPath(); cx.arc(x, y, r, Math.PI * .75, Math.PI * (.75 + 1.5 * Math.min(1, k))); cx.stroke();
       const a = Math.PI * (.75 + 1.5 * Math.min(1, k)); cx.strokeStyle = '#fff'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(x, y); cx.lineTo(x + Math.cos(a) * r * .85, y + Math.sin(a) * r * .85); cx.stroke();
+      cx.fillStyle = '#ff5a36'; cx.beginPath(); cx.arc(x, y, 7, 0, 7); cx.fill();
       cx.fillStyle = '#9aa3b2'; cx.font = '700 15px system-ui,sans-serif'; cx.textAlign = 'center'; cx.fillText(label, x, y + r * .62);
       cx.font = '600 12px system-ui,sans-serif'; for (let i = 0; i <= 4; i++) { const aa = Math.PI * (.75 + 1.5 * i / 4); cx.fillText(Math.round(max * i / 4), x + Math.cos(aa) * (r - 22), y + Math.sin(aa) * (r - 22) + 4); }
     }
@@ -153,15 +209,22 @@ export function createCars(THREE, { HQ, canvasTex }) {
       rpmS += (target - rpmS) * .25;
       const rpm = rpmS + (Math.random() - .5) * .08;
       cx.fillStyle = '#05070a'; cx.fillRect(0, 0, 512, 200);
+      const bg = cx.createRadialGradient(256, 100, 10, 256, 100, 260); bg.addColorStop(0, 'rgba(58,208,255,.08)'); bg.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = bg; cx.fillRect(0, 0, 512, 200);
       dialArc(100, 108, 78, kmh / 300, '#ffd23f', 300, 'km/h');
       dialArc(412, 108, 78, rpm / 8, rpm > 6.8 ? '#ff3b1a' : '#3ad0ff', 8, 'rpm x1000', 6.8 / 8);
       cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.font = '900 64px system-ui,sans-serif'; cx.fillText(gear, 256, 96);
       cx.font = '800 30px system-ui,sans-serif'; cx.fillText(Math.round(kmh), 256, 140);
       cx.fillStyle = nitroOn ? '#3ad0ff' : 'rgba(58,208,255,.25)'; cx.fillRect(196, 160, 120 * Math.max(.05, nitro), 14);
       cx.strokeStyle = '#3ad0ff'; cx.lineWidth = 2; cx.strokeRect(196, 160, 120, 14);
-      if (rpm > 7) { cx.fillStyle = '#ff3b1a'; cx.beginPath(); cx.arc(256, 26, 10, 0, 7); cx.fill(); }
+      cx.fillStyle = '#9aa3b2'; cx.font = '700 12px system-ui,sans-serif'; cx.fillText('NITRO', 256, 190);
       tex.needsUpdate = true;
-      wheel.rotation.z = -steerIn * 2.2;
+      // luces de cambio: se encienden con las revoluciones y parpadean al llegar al corte
+      const lit = Math.max(0, Math.min(9, Math.round((rpm - 3) / 4 * 9))), blink = rpm > 7.1 && (frame >> 2) % 2;
+      leds.forEach((m, i) => { m.emissiveIntensity = blink ? 0 : (i < lit ? 2.2 : 0); });
+      // pantalla central (cada pocos fotogramas)
+      if (drawScreen && frame % 6 === 0) { drawScreen(sctx, 256, 160); stex.needsUpdate = true; }
+      frame++;
+      wheel.rotation.z = steerIn * 2.2;
       return gear;
     }
     return { group: g, update, dispose: () => own.forEach((m) => m.dispose && m.dispose()) };
