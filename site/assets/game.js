@@ -70,6 +70,59 @@
     { id: "neon", name: "Neón", color: "#ff2bd6", stripe: "#00f5ff", price: 4000, type: "deportivo" }
   ];
   TP.CAR_TYPES = { deportivo: "Deportivo", muscle: "Muscle car", rally: "Rally", gt: "Gran Turismo" };
+  // ---------- Taller: mejoras por coche ----------
+  // Rendimiento: 5 niveles; cada nivel cuesta ~2,2 veces el anterior (mejorar un coche entero ≈ 70.000 🪙)
+  TP.UPGRADES = {
+    perf: {
+      motor: { name: "Motor", icon: "⚙️", desc: "Más velocidad punta", base: 600, max: 5 },
+      turbo: { name: "Turbo", icon: "🌀", desc: "Más aceleración", base: 500, max: 5 },
+      agarre: { name: "Neumáticos", icon: "🛞", desc: "Más agarre y mejor giro", base: 450, max: 5 },
+      nitro: { name: "Nitro", icon: "🔥", desc: "Dura más y se recarga antes", base: 550, max: 5 },
+      frenos: { name: "Frenos", icon: "🛑", desc: "Frenas en menos metros", base: 350, max: 5 }
+    },
+    // Estética: cada opción es más cara que la anterior
+    look: {
+      acabado: { name: "Pintura", icon: "🎨", options: ["Brillo", "Metalizada", "Mate", "Perlada", "Cromada"], prices: [0, 900, 1800, 3600, 9000] },
+      llantas: { name: "Llantas", icon: "⭕", options: ["Serie", "Negras", "Doradas", "Rojas", "Cromo"], prices: [0, 700, 1500, 3000, 7000] },
+      aleron: { name: "Alerón", icon: "🪽", options: ["De serie", "Labio", "GT", "Carreras"], prices: [0, 800, 2200, 5500] },
+      kit: { name: "Carrocería", icon: "🧩", options: ["Serie", "Faldones", "Kit ancho"], prices: [0, 1600, 4800] },
+      neon: { name: "Neón", icon: "💡", options: ["Ninguno", "Azul", "Rosa", "Verde", "Dorado"], prices: [0, 1200, 2400, 4000, 8000] },
+      vinilo: { name: "Vinilo", icon: "🏁", options: ["Ninguno", "Rayas", "Llamas", "Cuadros"], prices: [0, 1000, 2500, 5000] }
+    }
+  };
+  TP.NEON_COLORS = [null, "#2ec5ff", "#ff2bd6", "#39ff88", "#ffd23f"];
+  TP.upgradeCost = function (kind, key, level) {
+    var U = TP.UPGRADES[kind][key]; if (!U) return Infinity;
+    if (kind === "perf") return Math.round(U.base * Math.pow(2.2, level - 1) / 50) * 50;
+    return U.prices[level] || Infinity;
+  };
+  TP.upgrades = function (carId) { var all = TP.load("tp_upg", {}); return all[carId] || {}; };
+  // Compra el siguiente nivel de rendimiento, o una opción estética concreta (level)
+  TP.buyUpgrade = function (carId, kind, key, level) {
+    var all = TP.load("tp_upg", {}), u = all[carId] || {}, U = TP.UPGRADES[kind][key];
+    if (!U || TP.video) return false;
+    var owned = u["_own_" + key] || [0];
+    if (kind === "perf") { level = (u[key] || 0) + 1; if (level > U.max) return false; }
+    else if (owned.indexOf(level) >= 0) { u[key] = level; all[carId] = u; TP.save("tp_upg", all); return true; } // ya comprada: equipar
+    var cost = TP.upgradeCost(kind, key, level);
+    if (!(cost <= TP.coins())) return false;
+    TP.save("tp_coins", TP.coins() - cost);
+    u[key] = level; if (kind === "look") { owned.push(level); u["_own_" + key] = owned; }
+    all[carId] = u; TP.save("tp_upg", all);
+    if (window.TP_updateCoins) window.TP_updateCoins();
+    return true;
+  };
+  // Multiplicadores de rendimiento que usan los juegos
+  TP.perfStats = function (u) {
+    u = u || {};
+    var L = function (k) { return Math.min(5, u[k] || 0); };
+    return {
+      top: 1 + .045 * L("motor"), accel: 1 + .08 * L("turbo"), grip: 1 + .07 * L("agarre"),
+      steer: 1 + .035 * L("agarre"), nitroDrain: 1 - .1 * L("nitro"), nitroGain: 1 + .12 * L("nitro"),
+      nitroPush: 1 + .06 * L("nitro"), brake: 1 + .12 * L("frenos")
+    };
+  };
+
   TP.owned = function () { return TP.load("tp_owned", ["sol"]); };
   TP.car = function () {
     if (TP.video) return TP.CARS[Math.floor(Math.random() * TP.CARS.length)];

@@ -3,12 +3,39 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Garaje – Desbloquea coches | TurboPista</title>
-<meta name="description" content="Gasta las monedas que ganas jugando en coches nuevos para todos los juegos de TurboPista.">
+<title>Garaje y taller – Mejora tu coche | TurboPista</title>
+<meta name="description" content="Desbloquea coches y mejóralos en el taller: motor, turbo, neumáticos, nitro, frenos, alerones, llantas, neón y vinilos.">
 <meta name="theme-color" content="#0f1115">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="assets/style.css">
+<style>
+  .showroom{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start;margin:10px 0 28px}
+  @media (max-width:820px){.showroom{grid-template-columns:1fr}}
+  .prevwrap{position:relative;background:radial-gradient(ellipse at 50% 80%,#2a2f3a,#0b0d11 70%);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  #preview{display:block;width:100%;aspect-ratio:16/10;height:auto;background:none;border-radius:0}
+  .carname{position:absolute;left:14px;top:12px;font-weight:800;font-size:20px;text-shadow:0 2px 10px #000}
+  .carname small{display:block;font-weight:500;color:var(--mut);font-size:13px}
+  .stats{padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:13px;color:var(--mut);border-top:1px solid var(--line)}
+  .bar{height:8px;background:#20242c;border-radius:99px;overflow:hidden;align-self:center}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd23f,#ff5a36);border-radius:99px}
+  .shop{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+  .item{display:flex;gap:12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:0}
+  .item .ic{font-size:26px;width:36px;text-align:center}
+  .item .info{flex:1;min-width:0}
+  .item .info b{display:block}
+  .item .info small{color:var(--mut)}
+  .pips{display:flex;gap:4px;margin-top:5px}
+  .pips i{width:18px;height:6px;border-radius:3px;background:#2a2f3a}
+  .pips i.on{background:var(--acc2)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chips button{background:#0f1115;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:6px 10px;font:600 13px system-ui,sans-serif;cursor:pointer}
+  .chips button small{display:block;font-weight:500;color:var(--acc2);font-size:11px}
+  .chips button.eq{border-color:var(--acc);background:rgba(255,90,54,.18)}
+  .chips button.own small{color:#7be495}
+  .btn[disabled]{opacity:.55;cursor:not-allowed}
+</style>
 <script src="config.js"></script>
 </head>
 <body>
@@ -17,8 +44,22 @@
   <div class="right"><a class="coinbadge" href="garaje.html">🪙 <span data-coins>0</span></a><nav><a href="index.html#juegos">Juegos</a><a href="ranking.html">Ranking</a></nav></div>
 </header>
 <main>
-  <h1>🔧 Garaje</h1>
-  <p class="muted">Tienes <b style="color:var(--acc2)"><span data-coins>0</span> 🪙</b>. Gana monedas en los juegos y con el reto diario. El coche elegido se usa en todos los juegos.</p>
+  <h1>🔧 Garaje y taller</h1>
+  <p class="muted">Tienes <b style="color:var(--acc2)"><span data-coins>0</span> 🪙</b>. Las mejoras son para el coche que tengas elegido y se notan en Rally 3D. Las piezas buenas son caras: ¡a ganar carreras!</p>
+
+  <section class="showroom">
+    <div class="prevwrap">
+      <canvas id="preview"></canvas>
+      <div class="carname" id="carname"></div>
+      <div class="stats" id="stats"></div>
+    </div>
+    <div class="shop">
+      <div class="tabs" id="shopTabs"><button data-t="perf" class="on">⚙️ Rendimiento</button><button data-t="look">🎨 Estética</button></div>
+      <div id="shop"></div>
+    </div>
+  </section>
+
+  <h2>🚗 Tus coches</h2>
   <div class="garage" id="garage"></div>
 </main>
 <footer>© <span id="year"></span> TurboPista · <a href="privacidad.html">Privacidad y cookies</a></footer>
@@ -27,12 +68,50 @@
 <script src="assets/site.js"></script>
 <script>
 (function(){
-  var box=document.getElementById('garage');
+  var box=document.getElementById('garage'),shop=document.getElementById('shop'),tab='perf';
+  var fmt=function(n){return n.toLocaleString('es-ES')};
+  function changed(){window.dispatchEvent(new Event('tp-garage-change'))}
   function drawCar(cv,car){
     var ctx=cv.getContext('2d'),W=90,H=150,d=Math.min(devicePixelRatio||1,2);cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);
     TPDraw.car(ctx,45,26,42,100,car.color,car.stripe,{type:car.type});
   }
-  function render(){
+  function renderStats(){
+    var car=TP.car(),u=TP.upgrades(car.id);
+    document.getElementById('carname').innerHTML='';var n=document.createElement('span');n.textContent=car.name;
+    var sm=document.createElement('small');sm.textContent=TP.CAR_TYPES[car.type];document.getElementById('carname').append(n,sm);
+    var st=document.getElementById('stats');st.innerHTML='';
+    Object.keys(TP.UPGRADES.perf).forEach(function(k){var P=TP.UPGRADES.perf[k],lv=u[k]||0;
+      var l=document.createElement('span');l.textContent=P.name;var b=document.createElement('div');b.className='bar';var i=document.createElement('i');i.style.width=(20+lv/P.max*80)+'%';b.appendChild(i);st.append(l,b)});
+  }
+  function renderShop(){
+    var car=TP.car(),u=TP.upgrades(car.id),coins=TP.coins();shop.innerHTML='';
+    if(tab==='perf'){
+      Object.keys(TP.UPGRADES.perf).forEach(function(k){var P=TP.UPGRADES.perf[k],lv=u[k]||0;
+        var it=document.createElement('div');it.className='item';
+        it.innerHTML='<div class="ic"></div><div class="info"><b></b><small></small><div class="pips"></div></div>';
+        it.querySelector('.ic').textContent=P.icon;it.querySelector('b').textContent=P.name+' · nivel '+lv+'/'+P.max;it.querySelector('small').textContent=P.desc;
+        var pips=it.querySelector('.pips');for(var i=1;i<=P.max;i++){var pi=document.createElement('i');if(i<=lv)pi.className='on';pips.appendChild(pi)}
+        var bt=document.createElement('button');bt.className='btn small';bt.dataset.upg='perf:'+k;
+        if(lv>=P.max){bt.textContent='MÁX';bt.disabled=true}
+        else{var c=TP.upgradeCost('perf',k,lv+1);bt.textContent='Mejorar · '+fmt(c)+' 🪙';if(c>coins)bt.classList.add('alt');
+          bt.onclick=function(){if(TP.buyUpgrade(car.id,'perf',k)){TP.toast('⚙️ '+P.name+' mejorado a nivel '+(lv+1));refresh()}else TP.toast('Te faltan '+fmt(c-TP.coins())+' monedas. ¡A correr!')}}
+        it.appendChild(bt);shop.appendChild(it)});
+    }else{
+      Object.keys(TP.UPGRADES.look).forEach(function(k){var L=TP.UPGRADES.look[k],cur=u[k]||0,own=u['_own_'+k]||[0];
+        var it=document.createElement('div');it.className='item';
+        it.innerHTML='<div class="ic"></div><div class="info"><b></b><div class="chips"></div></div>';
+        it.querySelector('.ic').textContent=L.icon;it.querySelector('b').textContent=L.name;
+        var ch=it.querySelector('.chips');
+        L.options.forEach(function(opt,i){var b=document.createElement('button');b.dataset.upg='look:'+k+':'+i;
+          var has=own.indexOf(i)>=0;b.textContent=opt;var s=document.createElement('small');
+          s.textContent=i===cur?'✓ puesto':(has?'tuyo':fmt(L.prices[i])+' 🪙');b.appendChild(s);
+          if(i===cur)b.className='eq';else if(has)b.className='own';
+          b.onclick=function(){if(i===cur)return;if(TP.buyUpgrade(car.id,'look',k,i)){TP.toast(has?'Pieza montada':'🎉 ¡'+opt+' comprado!');refresh()}else TP.toast('Te faltan '+fmt(L.prices[i]-TP.coins())+' monedas')};
+          ch.appendChild(b)});
+        shop.appendChild(it)});
+    }
+  }
+  function renderCars(){
     box.innerHTML='';var own=TP.owned(),sel=TP.car().id,coins=TP.coins();
     TP.CARS.forEach(function(car){
       var d=document.createElement('div');d.className='card';
@@ -41,14 +120,48 @@
       var tg=document.createElement('span');tg.className='tag';tg.dataset.type=car.type;tg.textContent=TP.CAR_TYPES[car.type];d.appendChild(tg);d.appendChild(document.createElement('br'));
       var b=document.createElement('button');b.className='btn small';
       if(car.id===sel){b.textContent='✓ En uso';b.className+=' alt';b.disabled=true}
-      else if(own.indexOf(car.id)>=0){b.textContent='Usar';b.onclick=function(){TP.select(car.id);render()}}
-      else{b.textContent=car.price+' 🪙';if(coins<car.price){b.className+=' alt';b.title='Te faltan '+(car.price-coins)+' monedas'}
-        b.onclick=function(){if(TP.buy(car.id)){TP.toast('🎉 ¡'+car.name+' desbloqueado!');render()}else TP.toast('Te faltan '+(car.price-TP.coins())+' monedas. ¡A jugar!')}}
+      else if(own.indexOf(car.id)>=0){b.textContent='Usar';b.onclick=function(){TP.select(car.id);refresh()}}
+      else{b.textContent=fmt(car.price)+' 🪙';if(coins<car.price){b.className+=' alt'}
+        b.onclick=function(){if(TP.buy(car.id)){TP.toast('🎉 ¡'+car.name+' desbloqueado!');refresh()}else TP.toast('Te faltan '+fmt(car.price-TP.coins())+' monedas. ¡A jugar!')}}
       d.appendChild(b);box.appendChild(d);
     });
   }
-  render();
+  function refresh(){renderStats();renderShop();renderCars();if(window.TP_updateCoins)TP_updateCoins();changed()}
+  document.querySelectorAll('#shopTabs button').forEach(function(b){b.onclick=function(){tab=b.dataset.t;document.querySelectorAll('#shopTabs button').forEach(function(x){x.classList.toggle('on',x===b)});renderShop()}});
+  refresh();
 })();
+</script>
+<script type="module">
+// Vista 3D del coche elegido, girando, con sus piezas
+import * as THREE from './assets/vendor/three.module.min.js';
+import { createCars } from './assets/car3d.js';
+const TP=window.TP,cv=document.getElementById('preview');
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true})}catch(e){cv.replaceWith(Object.assign(document.createElement('p'),{className:'muted',textContent:'Tu navegador no puede mostrar la vista 3D.'}))}
+if(renderer){
+  const HQ=TP.quality==='high';
+  renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.toneMapping=THREE.NeutralToneMapping;renderer.shadowMap.enabled=true;
+  const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,16/10,.1,100);
+  const canvasTex=(w,h,paint)=>{const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t};
+  // entorno para los reflejos: estudio con focos
+  {const env=new THREE.Scene();const sky=new THREE.Mesh(new THREE.SphereGeometry(20,24,12),new THREE.ShaderMaterial({side:THREE.BackSide,vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec3 p;void main(){float h=p.y*.5+.5;vec3 c=mix(vec3(.05,.06,.08),vec3(.9,.92,1.),pow(h,3.));c+=vec3(1.)*smoothstep(.97,1.,dot(p,normalize(vec3(.6,.6,.4))))*3.;c+=vec3(1.,.6,.4)*smoothstep(.96,1.,dot(p,normalize(vec3(-.7,.3,-.5))))*2.;gl_FragColor=vec4(c,1.);}'}));
+   env.add(sky);const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(env,.02).texture}
+  scene.add(new THREE.HemisphereLight('#ffffff','#30343c',.6));
+  const key=new THREE.DirectionalLight('#ffffff',2.4);key.position.set(6,9,5);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5});scene.add(key);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(6,48),new THREE.MeshStandardMaterial({color:'#1b1f27',roughness:.35,metalness:.4}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+  const ring=new THREE.Mesh(new THREE.RingGeometry(5.6,5.75,64),new THREE.MeshBasicMaterial({color:'#ff5a36'}));ring.rotation.x=-Math.PI/2;ring.position.y=.01;scene.add(ring);
+  const CARS=createCars(THREE,{HQ,canvasTex});
+  let car=null;const turn=new THREE.Group();scene.add(turn);
+  function build(){if(car){turn.remove(car.group);car.dispose()}const c=TP.car(),u=TP.upgrades(c.id);
+    car=CARS.makeCar(c.color,c.stripe,7,c.type,u,TP.NEON_COLORS);car.group.traverse(o=>{if(o.isMesh)o.castShadow=true});turn.add(car.group)}
+  build();addEventListener('tp-garage-change',build);
+  camera.position.set(7.5,3.2,8.5);camera.lookAt(0,.7,0);
+  function size(){const w=cv.clientWidth,h=Math.round(w*10/16);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+  addEventListener('resize',size);size();
+  let last=performance.now();
+  (function loop(t){const dt=Math.min(.05,(t-last)/1000);last=t;turn.rotation.y+=dt*.45;if(car)car.wheels.forEach(w=>w.rotation.x+=dt*.6);renderer.render(scene,camera);requestAnimationFrame(loop)})(last);
+}
 </script>
 </body>
 </html>

@@ -163,6 +163,41 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
     await page.close();
   }
 
+  // ---- Taller de mejoras ----
+  {
+    const page = await browser.newPage({ viewport: { width: 1100, height: 900 } });
+    page.on("pageerror", (e) => problems.push("garaje: " + e.message));
+    await page.goto(url + "garaje.html");
+    const r = await page.evaluate(() => {
+      const U = TP.UPGRADES; if (!U || !U.perf || !U.look) return { err: "faltan TP.UPGRADES" };
+      const stats = Object.keys(U.perf); if (stats.length < 5) return { err: "menos de 5 mejoras de rendimiento" };
+      for (const s of stats) { let prev = 0; for (let l = 1; l <= U.perf[s].max; l++) { const c = TP.upgradeCost("perf", s, l); if (!(c > prev * 1.5)) return { err: "coste no crece lo bastante en " + s + " nivel " + l }; prev = c; } }
+      let total = 0; stats.forEach((s) => { for (let l = 1; l <= U.perf[s].max; l++) total += TP.upgradeCost("perf", s, l); });
+      return { total, stats };
+    });
+    if (r.err) problems.push("mejoras: " + r.err);
+    else if (r.total < 50000) problems.push("mejoras: mejorar un coche entero es demasiado barato (" + r.total + ")");
+    // comprar con monedas
+    await page.evaluate(() => { localStorage.setItem("tp_coins", "100000"); localStorage.setItem("tp_upg", "{}"); });
+    await page.reload();
+    const b = await page.evaluate(() => {
+      const btn = document.querySelector('[data-upg^="perf:motor"]'); if (!btn) return { err: "no hay botón de mejora de motor" };
+      const before = TP.coins(); btn.click();
+      const lvl = TP.upgrades(TP.car().id).motor || 0, after = TP.coins();
+      const poor = (() => { localStorage.setItem("tp_coins", "0"); return TP.buyUpgrade(TP.car().id, "perf", "motor"); })();
+      return { lvl, spent: before - after, poor, preview: !!document.querySelector("#preview") };
+    });
+    if (b.err || b.lvl !== 1 || !(b.spent > 0) || b.poor !== false || !b.preview) problems.push("taller: compra de mejoras " + JSON.stringify(b));
+    await page.waitForTimeout(1500);
+    await page.close();
+  }
+  // Las mejoras de motor suben la velocidad punta en Rally 3D
+  const st7 = await rally("", new Function(step + "const i=window.__tpTest.findStraight();const run=(lvl)=>{window.__tpTest.setUpgrades({motor:lvl,turbo:lvl});window.__tpTest.place(i,0,35,0);window.__tpTest.parkAI();window.__tpTest.setNitro(0);K({up:true});let v=0;for(let k=0;k<40;k++){F(1);v=Math.max(v,D().speed)}return v};return {base:run(0),max:run(5)};"));
+  if (!(st7.max > st7.base + 2)) problems.push("rally: las mejoras no dan más velocidad " + JSON.stringify(st7));
+  // Cámara desde el puesto del conductor
+  const st8 = await rally("", new Function(step + "window.__tpTest.setCamera('cabina');K({up:true});F(20);const d=D();return {mode:d.camMode,dist:d.camDist,dash:d.dashVisible};"));
+  if (!(st8.mode === "cabina" && st8.dist < 1.6 && st8.dash)) problems.push("rally: cámara de cabina " + JSON.stringify(st8));
+
   // Enlaces internos rotos
   const fs = require("fs"), path = require("path"), root = path.join(__dirname, "..", "site");
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
