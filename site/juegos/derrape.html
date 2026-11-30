@@ -171,7 +171,7 @@
   function draw(){
     ctx.drawImage(bg,0,0,W,H);ctx.drawImage(skidC,0,0,W,H);
     fx.draw(ctx);
-    TD.car(ctx,st.x,st.y-16,17,32,me.color,me.stripe,{angle:st.h+Math.PI/2,brake:keys.down});
+    TD.car(ctx,st.x,st.y-16,17,32,me.color,me.stripe,{angle:st.h+Math.PI/2,brake:keys.down,type:me.type});
     ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(10,10,230,58);
     ctx.fillStyle='#fff';ctx.font='bold 20px system-ui,sans-serif';ctx.textAlign='left';
     ctx.fillText('Vuelta '+Math.min(st.lap+1,LAPS)+'/'+LAPS+'   '+st.time.toFixed(2)+' s',20,36);

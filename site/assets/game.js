@@ -60,15 +60,16 @@
 
   // ---------- Garaje ----------
   TP.CARS = [
-    { id: "sol", name: "Sol", color: "#ffd23f", stripe: "#222", price: 0 },
-    { id: "fuego", name: "Fuego", color: "#e63946", stripe: "#fff", price: 150 },
-    { id: "menta", name: "Menta", color: "#06d6a0", stripe: "#073b4c", price: 300 },
-    { id: "cielo", name: "Cielo", color: "#3a86ff", stripe: "#fff", price: 500 },
-    { id: "uva", name: "Uva", color: "#8338ec", stripe: "#ffbe0b", price: 800 },
-    { id: "noche", name: "Noche", color: "#222831", stripe: "#ff5a36", price: 1200 },
-    { id: "oro", name: "Oro", color: "#d4af37", stripe: "#111", price: 2500 },
-    { id: "neon", name: "Neón", color: "#ff2bd6", stripe: "#00f5ff", price: 4000 }
+    { id: "sol", name: "Sol", color: "#ffd23f", stripe: "#222", price: 0, type: "rally" },
+    { id: "fuego", name: "Fuego", color: "#e63946", stripe: "#fff", price: 150, type: "deportivo" },
+    { id: "menta", name: "Menta", color: "#06d6a0", stripe: "#073b4c", price: 300, type: "muscle" },
+    { id: "cielo", name: "Cielo", color: "#3a86ff", stripe: "#fff", price: 500, type: "gt" },
+    { id: "uva", name: "Uva", color: "#8338ec", stripe: "#ffbe0b", price: 800, type: "rally" },
+    { id: "noche", name: "Noche", color: "#222831", stripe: "#ff5a36", price: 1200, type: "muscle" },
+    { id: "oro", name: "Oro", color: "#d4af37", stripe: "#111", price: 2500, type: "gt" },
+    { id: "neon", name: "Neón", color: "#ff2bd6", stripe: "#00f5ff", price: 4000, type: "deportivo" }
   ];
+  TP.CAR_TYPES = { deportivo: "Deportivo", muscle: "Muscle car", rally: "Rally", gt: "Gran Turismo" };
   TP.owned = function () { return TP.load("tp_owned", ["sol"]); };
   TP.car = function () {
     if (TP.video) return TP.CARS[Math.floor(Math.random() * TP.CARS.length)];

@@ -48,49 +48,92 @@
       ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(x - w * .4, y + 2); ctx.lineTo(x + w * .4, y + 2);
       ctx.lineTo(x + w * 1.1, y - h * 2); ctx.lineTo(x - w * 1.1, y - h * 2); ctx.fill();
     }
-    var top = w * .45, SWd = h * 1.4, SHt = h * 1.2 + top;
-    var spr = sprite(["car", w, h, color, stripe, !!opts.mine, !!opts.brake].join("|"), SWd, SHt, function (c) {
-      paintCar(c, SWd / 2, top, w, h, color, stripe, opts);
+    var top = w * .45, SWd = h * 1.4, SHt = h * 1.2 + top, type = opts.type || "gt";
+    var spr = sprite(["car", w, h, color, stripe, !!opts.mine, !!opts.brake, type].join("|"), SWd, SHt, function (c) {
+      paintCar(c, SWd / 2, top, w, h, color, stripe, opts, type);
     });
     ctx.drawImage(spr, x - SWd / 2, y - top, SWd, SHt);
     ctx.restore();
   };
 
-  function paintCar(ctx, x, y, w, h, color, stripe, opts) {
-    var L = x - w / 2, cx = x;
+  // Proporciones de cada tipo de coche (vistos desde arriba)
+  //  t: estrechamiento del morro · t2: de la zaga · cr: redondeo · cab: [inicio, largo] de la cabina
+  var TYPES = {
+    deportivo: { t: .17, t2: .05, cr: .2, cab: [.36, .34], wide: 1.04 },
+    muscle:    { t: .03, t2: .03, cr: .09, cab: [.43, .33], wide: 1.06 },
+    rally:     { t: .06, t2: .03, cr: .15, cab: [.25, .52], wide: .96 },
+    gt:        { t: .11, t2: .09, cr: .22, cab: [.33, .42], wide: 1 }
+  };
+  D.TYPES = Object.keys(TYPES);
+
+  function bodyPath(ctx, L, y, w, h, P) {
+    var t = w * P.t, t2 = w * P.t2, cr = w * P.cr;
+    ctx.beginPath();
+    ctx.moveTo(L + t + cr, y); ctx.lineTo(L + w - t - cr, y);
+    ctx.quadraticCurveTo(L + w - t, y, L + w - t * .4, y + cr);
+    ctx.lineTo(L + w, y + h * .32); ctx.lineTo(L + w, y + h - cr);
+    ctx.quadraticCurveTo(L + w, y + h, L + w - t2 - cr, y + h);
+    ctx.lineTo(L + t2 + cr, y + h);
+    ctx.quadraticCurveTo(L, y + h, L, y + h - cr);
+    ctx.lineTo(L, y + h * .32); ctx.lineTo(L + t * .4, y + cr);
+    ctx.quadraticCurveTo(L + t, y, L + t + cr, y); ctx.closePath();
+  }
+
+  function paintCar(ctx, x, y, w0, h, color, stripe, opts, type) {
+    var P = TYPES[type] || TYPES.gt, w = w0 * P.wide, L = x - w / 2, cx = x;
     // Sombra suave
     var sg = ctx.createRadialGradient(cx + 3, y + h / 2 + 5, 2, cx + 3, y + h / 2 + 5, h * .62);
     sg.addColorStop(0, "rgba(0,0,0,.45)"); sg.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = sg; ctx.fillRect(cx - h * .7, y - h * .1, h * 1.4, h * 1.3);
-    // Ruedas
+    // Ruedas (las traseras del deportivo y el muscle, más anchas)
     ctx.fillStyle = "#0d0d0d";
-    var ww = w * .17, wh = h * .22;
-    [[L - ww * .45, y + h * .13], [L + w - ww * .55, y + h * .13], [L - ww * .45, y + h * .66], [L + w - ww * .55, y + h * .66]]
-      .forEach(function (p) { rr(ctx, p[0], p[1], ww, wh, 2); ctx.fill(); });
-    // Carrocería con volumen (degradado lateral + longitudinal)
+    var ww = w * .17, wh = h * .22, wr = (type === "deportivo" || type === "muscle") ? 1.25 : 1;
+    [[L - ww * .45, y + h * .13, 1], [L + w - ww * .55, y + h * .13, 1], [L - ww * .45 * wr, y + h * .66, wr], [L + w - ww * .55, y + h * .66, wr]]
+      .forEach(function (p) { rr(ctx, p[0], p[1], ww * p[2], wh, 2); ctx.fill(); });
+    // Carrocería con volumen
     var bg = ctx.createLinearGradient(L, 0, L + w, 0);
     bg.addColorStop(0, shade(color, -.35)); bg.addColorStop(.22, shade(color, .12)); bg.addColorStop(.5, shade(color, .28));
     bg.addColorStop(.78, shade(color, .05)); bg.addColorStop(1, shade(color, -.4));
-    ctx.fillStyle = bg; rr(ctx, L, y, w, h, w * .28); ctx.fill();
-    // Capó y maletero ligeramente más oscuros en los extremos
+    ctx.fillStyle = bg; bodyPath(ctx, L, y, w, h, P); ctx.fill();
     var lgv = ctx.createLinearGradient(0, y, 0, y + h);
     lgv.addColorStop(0, "rgba(0,0,0,.18)"); lgv.addColorStop(.15, "rgba(0,0,0,0)"); lgv.addColorStop(.85, "rgba(0,0,0,0)"); lgv.addColorStop(1, "rgba(0,0,0,.22)");
-    ctx.fillStyle = lgv; rr(ctx, L, y, w, h, w * .28); ctx.fill();
-    // Franjas
-    if (stripe) { ctx.fillStyle = stripe; ctx.globalAlpha = .9; ctx.fillRect(cx - w * .12, y + 2, w * .24, h - 4); ctx.globalAlpha = 1; }
+    ctx.fillStyle = lgv; bodyPath(ctx, L, y, w, h, P); ctx.fill();
+    // Franjas: doble en el muscle, sencilla en el resto
+    if (stripe) {
+      ctx.fillStyle = stripe; ctx.globalAlpha = .9;
+      if (type === "muscle") { ctx.fillRect(cx - w * .19, y + 2, w * .12, h - 4); ctx.fillRect(cx + w * .07, y + 2, w * .12, h - 4); }
+      else ctx.fillRect(cx - w * .11, y + 2, w * .22, h - 4);
+      ctx.globalAlpha = 1;
+    }
+    // Detalles por tipo
+    if (type === "muscle") { ctx.fillStyle = "#151515"; rr(ctx, cx - w * .14, y + h * .14, w * .28, h * .12, 3); ctx.fill(); ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(cx - w * .1, y + h * .16, w * .2, h * .02); }
+    if (type === "deportivo") { ctx.fillStyle = "#151515"; rr(ctx, L + 1, y + h * .62, w * .1, h * .14, 2); ctx.fill(); rr(ctx, L + w - w * .1 - 1, y + h * .62, w * .1, h * .14, 2); ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(cx - w * .3, y + h * .76, w * .6, h * .03); ctx.fillRect(cx - w * .3, y + h * .81, w * .6, h * .03); }
+    if (type === "rally") { ctx.fillStyle = "#fffbe0"; [-.27, -.09, .09, .27].forEach(function (k) { ctx.beginPath(); ctx.arc(cx + w * k, y + h * .08, w * .065, 0, 7); ctx.fill(); });
+      ctx.fillStyle = "#111"; ctx.fillRect(L - 2, y + h * .9, w * .14, h * .04); ctx.fillRect(L + w - w * .14 + 2, y + h * .9, w * .14, h * .04); }
     // Cabina: parabrisas, techo, luneta
-    var gy = y + h * .27, gh = h * .5;
+    var gy = y + h * P.cab[0], gh = h * P.cab[1];
     var glass = ctx.createLinearGradient(0, gy, 0, gy + gh);
     glass.addColorStop(0, "#9fd3ff"); glass.addColorStop(.25, "#203a55"); glass.addColorStop(.75, "#203a55"); glass.addColorStop(1, "#6fa8d8");
-    ctx.fillStyle = glass; rr(ctx, L + w * .14, gy, w * .72, gh, w * .16); ctx.fill();
+    var gw = type === "deportivo" ? .62 : .72;
+    ctx.fillStyle = glass; rr(ctx, cx - w * gw / 2, gy, w * gw, gh, w * .16); ctx.fill();
     var roof = ctx.createLinearGradient(L, 0, L + w, 0);
     roof.addColorStop(0, shade(color, -.2)); roof.addColorStop(.5, shade(color, .25)); roof.addColorStop(1, shade(color, -.25));
-    ctx.fillStyle = roof; rr(ctx, L + w * .18, gy + gh * .24, w * .64, gh * .52, w * .1); ctx.fill();
-    if (stripe) { ctx.fillStyle = stripe; ctx.fillRect(cx - w * .12, gy + gh * .24, w * .24, gh * .52); }
-    // Brillo especular
-    ctx.fillStyle = "rgba(255,255,255,.35)"; rr(ctx, L + w * .25, gy + gh * .28, w * .1, gh * .4, 3); ctx.fill();
-    // Faros y pilotos
-    ctx.fillStyle = "#fffbe0"; rr(ctx, L + w * .08, y + 1, w * .22, h * .05, 2); ctx.fill(); rr(ctx, L + w * .7, y + 1, w * .22, h * .05, 2); ctx.fill();
+    ctx.fillStyle = roof; rr(ctx, cx - w * (gw - .08) / 2, gy + gh * .24, w * (gw - .08), gh * .52, w * .1); ctx.fill();
+    if (stripe && type !== "muscle") { ctx.fillStyle = stripe; ctx.fillRect(cx - w * .11, gy + gh * .24, w * .22, gh * .52); }
+    if (type === "rally") { ctx.fillStyle = "#151515"; rr(ctx, cx - w * .1, gy + gh * .3, w * .2, gh * .12, 2); ctx.fill(); }
+    ctx.fillStyle = "rgba(255,255,255,.35)"; rr(ctx, cx - w * gw / 2 + w * .1, gy + gh * .28, w * .1, gh * .4, 3); ctx.fill();
+    // Alerones
+    if (type === "rally" || type === "deportivo") {
+      var wy = y + h * (type === "rally" ? .84 : .9), wext = type === "rally" ? 1.08 : .98;
+      ctx.fillStyle = "rgba(0,0,0,.35)"; ctx.fillRect(cx - w * wext / 2 + 2, wy + 3, w * wext, h * .07);
+      ctx.fillStyle = shade(color, -.15); rr(ctx, cx - w * wext / 2, wy, w * wext, h * .07, 2); ctx.fill();
+      ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fillRect(cx - w * wext / 2 + 2, wy + 1, w * wext - 4, h * .015);
+    }
+    if (type === "gt") { ctx.fillStyle = shade(color, -.3); ctx.fillRect(cx - w * .36, y + h * .955, w * .72, h * .025); }
+    // Faros y pilotos (el deportivo los lleva más finos)
+    var fh = type === "deportivo" ? h * .035 : h * .05, fx = P.t * .7;
+    ctx.fillStyle = "#fffbe0"; rr(ctx, L + w * (.06 + fx), y + 1 + w * P.t * .3, w * .22, fh, 2); ctx.fill(); rr(ctx, L + w * (.72 - fx), y + 1 + w * P.t * .3, w * .22, fh, 2); ctx.fill();
     ctx.fillStyle = opts.brake ? "#ff2020" : "#c81e1e"; rr(ctx, L + w * .08, y + h - h * .05 - 1, w * .22, h * .05, 2); ctx.fill(); rr(ctx, L + w * .7, y + h - h * .05 - 1, w * .22, h * .05, 2); ctx.fill();
     if (opts.mine) {
       [L + w * .19, L + w * .81].forEach(function (hx) {

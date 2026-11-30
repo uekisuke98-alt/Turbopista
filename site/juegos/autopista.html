@@ -71,7 +71,7 @@
     var free=[];for(var i=0;i<L;i++)if(!busy[i])free.push(i);
     if(free.length<2)return;
     var lane=free[Math.floor(Math.random()*free.length)];
-    st.cars.push({lane:lane,x:lc(lane),y:-CH,v:60+Math.random()*150,col:TRAFFIC[Math.floor(Math.random()*TRAFFIC.length)],passed:false,
+    st.cars.push({lane:lane,x:lc(lane),y:-CH,v:60+Math.random()*150,col:TRAFFIC[Math.floor(Math.random()*TRAFFIC.length)],type:TD.TYPES[Math.floor(Math.random()*TD.TYPES.length)],passed:false,
       // algunos coches cambian de carril
       shift:Math.random()<Math.min(.35,st.t/90)?(Math.random()<.5?-1:1):0,shiftAt:120+Math.random()*200});
   }
@@ -122,7 +122,7 @@
       if(Math.abs(c.x-st.px)<CW-6&&Math.abs(c.y-PY)<CH-8)return gameOver()}
   }
 
-  function car(x,y,col,stripe,mine){TD.car(ctx,x,y,CW,CH,col,mine?stripe:null,{mine:mine})}
+  function car(x,y,col,stripe,mine,type){TD.car(ctx,x,y,CW,CH,col,mine?stripe:null,{mine:mine,type:type})}
   function scenery(){
     var SP=110,k0=Math.ceil((st.dist-H-60)/SP),k1=Math.floor((st.dist+60)/SP);
     for(var k=k0;k<=k1;k++){
@@ -154,8 +154,8 @@
       var cg=ctx.createRadialGradient(x-3,c.y-4,1,x,c.y,13);cg.addColorStop(0,'#fff6c2');cg.addColorStop(.5,'#ffd23f');cg.addColorStop(1,'#c8901a');
       ctx.beginPath();ctx.ellipse(x,c.y,s,12,0,0,7);ctx.fillStyle=cg;ctx.fill();ctx.strokeStyle='#9a6a0a';ctx.lineWidth=2;ctx.stroke();
       if(TP.quality==='high'){var gl=ctx.createRadialGradient(x,c.y,0,x,c.y,26);gl.addColorStop(0,'rgba(255,220,90,.35)');gl.addColorStop(1,'rgba(255,220,90,0)');ctx.fillStyle=gl;ctx.fillRect(x-26,c.y-26,52,52)}});
-    st.cars.forEach(function(c){car(c.x,c.y,c.col,'#fff',false)});
-    if(state!=='over'||Math.floor(st.over*10)%2)car(st.px,PY,me.color,me.stripe,true);
+    st.cars.forEach(function(c){car(c.x,c.y,c.col,'#fff',false,c.type)});
+    if(state!=='over'||Math.floor(st.over*10)%2)car(st.px,PY,me.color,me.stripe,true,me.type);
     // líneas de velocidad
     var k=Math.max(0,Math.min(1,(speed()-420)/400));
     if(k>0){ctx.strokeStyle='rgba(255,255,255,'+(k*.35)+')';ctx.lineWidth=2;ctx.beginPath();

@@ -64,6 +64,25 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
   }
   await draw2d("derrape");
 
+  // Coches por tipo (deportivo, muscle, rally, gt): cada uno con su forma, en 2D, 3D y garaje
+  {
+    const page = await browser.newPage();
+    await page.goto(url + "garaje.html");
+    const r = await page.evaluate(() => {
+      const T = ["deportivo", "muscle", "rally", "gt"];
+      const bad = TP.CARS.filter((c) => !T.includes(c.type)).map((c) => c.id);
+      if (bad.length) return "coches sin tipo válido: " + bad.join(",");
+      if (new Set(TP.CARS.map((c) => c.type)).size < 4) return "no están los 4 tipos en el garaje";
+      if (!window.TPDraw) return "el garaje no usa TPDraw";
+      const img = (type) => { const c = document.createElement("canvas"); c.width = 80; c.height = 120; TPDraw.car(c.getContext("2d"), 40, 15, 40, 80, "#3a86ff", "#ffffff", { type }); return c.toDataURL(); };
+      const imgs = T.map(img); if (new Set(imgs).size !== 4) return "en 2D los 4 tipos se dibujan igual";
+      if (!document.querySelector("[data-type]")) return "el garaje no muestra el tipo de coche";
+      return "ok";
+    });
+    if (r !== "ok") problems.push("tipos de coche: " + r);
+    await page.close();
+  }
+
   // Rally 3D: misma semilla → misma carrera (la fábrica de vídeos depende de ello)
   const simRally = async (seed) => {
     const page = await browser.newPage({ viewport: { width: 180, height: 320 } });
@@ -75,7 +94,7 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
       for (let i = 0; i < 30 * 70; i++) {
         window.__tpFrame(true); const d = window.__tpDebug();
         if (i === 200) spun = { wheelRot: d.wheelRot, steer: d.steer };
-        if (d.fin) return { fin: d.fin, spun, decor: d.decor, skids: d.skids };
+        if (d.fin) return { fin: d.fin, spun, decor: d.decor, skids: d.skids, types: d.carTypes };
       }
       return { fin: null, spun };
     });
@@ -86,6 +105,7 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
   if (!a.spun || typeof a.spun.wheelRot !== "number" || Math.abs(a.spun.wheelRot) < 1) problems.push(`rally: las ruedas no giran (${JSON.stringify(a.spun)})`);
   const dec = a.decor || {};
   for (const k of ["stands", "barriers", "billboards", "cones"]) if (!(dec[k] > 0)) problems.push(`rally: falta decorado "${k}" (${JSON.stringify(a.decor)})`);
+  if (!a.types || new Set(a.types).size < 2 || !a.types.every((t) => ["deportivo", "muscle", "rally", "gt"].includes(t))) problems.push(`rally: los coches no tienen tipos distintos (${JSON.stringify(a.types)})`);
   if (!(a.skids > 0)) problems.push(`rally: no quedan marcas de neumático al derrapar (${a.skids})`);
   if (!a.spun || typeof a.spun.steer !== "number") problems.push(`rally: falta el ángulo de dirección de las ruedas`);
 

@@ -255,11 +255,23 @@ for(let i=60,n=0;i<N;i+=110){const sd=n%2?1:-1,off=sd*(ROAD/2+9);if(!clearOfTrac
 // ---------- Coches ----------
 const blobTex=canvasTex(64,64,(c)=>{const g=c.createRadialGradient(32,32,4,32,32,31);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,64,64)});
 function profileShape(pts){const sh=new THREE.Shape();pts.forEach(([x,y],i)=>i?sh.lineTo(x,y):sh.moveTo(x,y));sh.closePath();return sh}
-const BODY_PTS=[[-2.2,.3],[2.15,.3],[2.3,.55],[2.25,.78],[1.05,.98],[.25,1.42],[-1.15,1.45],[-1.8,1.02],[-2.28,.98],[-2.3,.55]];
-const bodyGeo=new THREE.ExtrudeGeometry(profileShape(BODY_PTS),{depth:1.96,bevelEnabled:true,bevelThickness:.14,bevelSize:.12,bevelSegments:HQ?4:2,curveSegments:4});
-bodyGeo.translate(0,0,-.98);bodyGeo.rotateY(-Math.PI/2);bodyGeo.computeVertexNormals();
-const glassSide=new THREE.ExtrudeGeometry(profileShape([[.98,1.0],[.24,1.37],[-1.1,1.4],[-1.68,1.03]]),{depth:2.3,bevelEnabled:false});
-glassSide.translate(0,0,-1.15);glassSide.rotateY(-Math.PI/2);
+// Perfiles laterales de cada tipo de coche (z, y). Índices: 0 bajo trasero · 1 bajo delantero · 2-3 morro ·
+// 4 base del parabrisas · 5-6 techo · 7 base de la luneta · 8-9 zaga
+const CAR3D={
+  rally:{pts:[[-2.0,.32],[2.0,.32],[2.15,.55],[2.1,.85],[1.2,1.0],[.5,1.55],[-1.6,1.6],[-1.95,1.2],[-2.08,.9],[-2.1,.55]],
+         glass:[[1.15,1.03],[.48,1.5],[-1.55,1.55],[-1.9,1.2]],wz:[1.35,-1.32],wing:{w:2.3,y:1.86,z:-1.72,d:.6,post:.3}},
+  muscle:{pts:[[-2.35,.32],[2.35,.32],[2.42,.6],[2.38,.95],[.55,1.05],[-.15,1.5],[-1.35,1.5],[-1.85,1.1],[-2.4,1.0],[-2.45,.6]],
+         glass:[[.5,1.08],[-.12,1.45],[-1.3,1.45],[-1.78,1.12]],wz:[1.62,-1.55],wing:{w:2.05,y:1.17,z:-2.42,d:.3,post:0}},
+  deportivo:{pts:[[-2.2,.28],[2.2,.28],[2.4,.45],[2.3,.62],[.9,.85],[.0,1.25],[-.9,1.27],[-2.0,.95],[-2.3,.9],[-2.32,.5]],
+         glass:[[.85,.88],[0,1.2],[-.85,1.22],[-1.85,.97]],wz:[1.48,-1.45],wing:{w:2.3,y:1.36,z:-2.08,d:.55,post:.28}},
+  gt:{pts:[[-2.2,.3],[2.15,.3],[2.3,.55],[2.25,.78],[1.05,.98],[.25,1.42],[-1.15,1.45],[-1.8,1.02],[-2.28,.98],[-2.3,.55]],
+         glass:[[.98,1.0],[.24,1.37],[-1.1,1.4],[-1.68,1.03]],wz:[1.42,-1.45],wing:{w:2.0,y:1.13,z:-2.32,d:.25,post:0}}
+};
+const CAR_TYPES=Object.keys(CAR3D);
+const GEO={};const geo=(k,f)=>GEO[k]||(GEO[k]=f()); // geometrías compartidas entre coches (menos memoria)
+function bodyGeoFor(type){return geo('body-'+type,()=>{const g=new THREE.ExtrudeGeometry(profileShape(CAR3D[type].pts),{depth:1.96,bevelEnabled:true,bevelThickness:.14,bevelSize:.12,bevelSegments:HQ?4:2,curveSegments:4});g.translate(0,0,-.98);g.rotateY(-Math.PI/2);g.computeVertexNormals();return g})}
+function glassGeoFor(type){return geo('glass-'+type,()=>{const g=new THREE.ExtrudeGeometry(profileShape(CAR3D[type].glass),{depth:2.3,bevelEnabled:false});g.translate(0,0,-1.15);g.rotateY(-Math.PI/2);return g})}
+const box=(w,h,d)=>geo('box'+w+'|'+h+'|'+d,()=>new THREE.BoxGeometry(w,h,d));
 const wheelGeo={tyre:new THREE.CylinderGeometry(.48,.48,.42,HQ?24:14),rim:new THREE.CylinderGeometry(.3,.3,.44,HQ?16:10),spoke:new THREE.BoxGeometry(.47,.09,.56)};
 const MAT={
   glass:new THREE.MeshStandardMaterial({color:'#0d1620',metalness:.9,roughness:.08,envMapIntensity:1.4}),
@@ -269,31 +281,41 @@ const MAT={
   tail:new THREE.MeshStandardMaterial({color:'#ff2a2a',emissive:'#ff1010',emissiveIntensity:1.5})
 };
 function numberTex(n,stripe){return canvasTex(128,128,(c)=>{c.fillStyle='#fff';c.beginPath();c.arc(64,64,58,0,7);c.fill();c.lineWidth=8;c.strokeStyle=stripe;c.stroke();c.fillStyle='#111';c.font='900 76px system-ui,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(n,64,68)})}
-function makeCar(color,stripe,num){
+function makeCar(color,stripe,num,type){
+  type=CAR3D[type]?type:'gt';const T3=CAR3D[type],p=T3.pts;
   const g=new THREE.Group();
   const paint=HQ?new THREE.MeshPhysicalMaterial({color,metalness:.08,roughness:.38,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:.9})
                :new THREE.MeshStandardMaterial({color,metalness:.1,roughness:.4});
   const stripeM=new THREE.MeshStandardMaterial({color:stripe,metalness:.3,roughness:.4});
   const add=(geo,mat,x=0,y=0,z=0,parent=g)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=HQ;parent.add(m);return m};
-  add(bodyGeo,paint);
-  add(glassSide,MAT.glass);
-  // franjas de carreras sobre capó y techo
-  add(new THREE.BoxGeometry(.42,.03,1.25),stripeM,0,1.0,1.55).rotation.x=-.17;
-  add(new THREE.BoxGeometry(.42,.03,1.4),stripeM,0,1.6,-.45);
+  add(bodyGeoFor(type),paint);
+  add(glassGeoFor(type),MAT.glass);
+  const noseZ=Math.max(...p.map(q=>q[0]))+.12,tailZ=Math.min(...p.map(q=>q[0]))-.12;
+  // franjas sobre capó y techo, siguiendo la inclinación de cada carrocería
+  const strip=(a,b,wd,dx=0)=>{const len=Math.hypot(a[0]-b[0],a[1]-b[1]),m=add(box(wd,.03,len),stripeM,dx,(a[1]+b[1])/2+.15,(a[0]+b[0])/2);m.rotation.x=Math.atan2(b[1]-a[1],a[0]-b[0]);return m};
+  if(type==='muscle'){strip(p[3],p[4],.22,-.2);strip(p[3],p[4],.22,.2);strip(p[5],p[6],.22,-.2);strip(p[5],p[6],.22,.2)}
+  else{strip(p[3],p[4],.42);strip(p[5],p[6],.42)}
   // dorsal con número en las puertas
   const nm=new THREE.MeshBasicMaterial({map:numberTex(num,stripe),transparent:true});
-  [-1,1].forEach(sd=>{const p=add(new THREE.PlaneGeometry(.75,.75),nm,sd*1.135,.7,-.15);p.rotation.y=sd*Math.PI/2;p.castShadow=false});
-  // alerón
-  add(new THREE.BoxGeometry(2.25,.08,.55),paint,0,1.42,-2.05);
-  [-.75,.75].forEach(x=>add(new THREE.BoxGeometry(.08,.32,.25),MAT.black,x,1.22,-2.05));
+  const doorZ=(p[4][0]+p[7][0])/2;
+  [-1,1].forEach(sd=>{const q=add(geo('num',()=>new THREE.PlaneGeometry(.72,.72)),nm,sd*1.135,.66,doorZ);q.rotation.y=sd*Math.PI/2;q.castShadow=false});
+  // alerón (o labio trasero) según el tipo
+  const W=T3.wing;add(box(W.w,.08,W.d),paint,0,W.y,W.z);
+  if(W.post)[-.75,.75].forEach(x=>add(box(.08,W.post,.22),MAT.black,x,W.y-W.post/2,W.z));
   // faros, pilotos, retrovisores, escape, parrilla
-  [-.68,.68].forEach(x=>{add(new THREE.BoxGeometry(.5,.16,.08),MAT.head,x,.72,2.39);add(new THREE.BoxGeometry(.5,.12,.08),MAT.tail,x,.78,-2.4)});
-  add(new THREE.BoxGeometry(1.0,.18,.06),MAT.black,0,.5,2.42);
-  [-1.17,1.17].forEach(x=>add(new THREE.BoxGeometry(.14,.13,.26),paint,x,1.08,.82));
-  add(new THREE.CylinderGeometry(.08,.08,.3,8),MAT.rim,.6,.42,-2.35).rotation.x=Math.PI/2;
+  const hy=(p[2][1]+p[3][1])/2,ty=(p[8][1]+p[9][1])/2;
+  [-.68,.68].forEach(x=>{add(box(.5,type==='deportivo'?.1:.16,.08),MAT.head,x,hy,noseZ-.02);add(box(.5,.12,.08),MAT.tail,x,ty,tailZ+.02)});
+  add(box(1.0,.18,.06),MAT.black,0,.5,noseZ);
+  [-1.17,1.17].forEach(x=>add(box(.14,.13,.26),paint,x,p[4][1]+.1,p[4][0]-.18));
+  add(geo('exhaust',()=>new THREE.CylinderGeometry(.08,.08,.3,8)),MAT.rim,.6,.42,tailZ+.05).rotation.x=Math.PI/2;
+  // detalles propios de cada tipo
+  if(type==='muscle'){const hz=1.3,hy2=p[4][1]+(p[3][1]-p[4][1])*((hz-p[4][0])/(p[3][0]-p[4][0]));add(box(.7,.2,.9),paint,0,hy2+.2,hz);add(box(.5,.12,.06),MAT.black,0,hy2+.24,hz+.46)}
+  if(type==='deportivo')[-1,1].forEach(sd=>add(box(.06,.3,.7),MAT.black,sd*1.13,.62,-.95));
+  if(type==='rally'){[-.6,-.2,.2,.6].forEach(x=>{const l=add(geo('pod',()=>new THREE.CylinderGeometry(.13,.13,.08,12)),MAT.head,x,.82,noseZ+.06);l.rotation.x=Math.PI/2});
+    [-1.0,1.0].forEach(x=>add(box(.45,.35,.05),MAT.black,x,.32,T3.wz[1]-.6));add(box(.6,.08,.5),MAT.black,0,p[5][1]+.16,(p[5][0]+p[6][0])/2+.3)}
   // ruedas: dirección (y) → giro (x)
   const wheels=[],front=[];
-  [[-1.02,1.42],[1.02,1.42],[-1.02,-1.45],[1.02,-1.45]].forEach(([x,z],i)=>{
+  [[-1.02,T3.wz[0]],[1.02,T3.wz[0]],[-1.02,T3.wz[1]],[1.02,T3.wz[1]]].forEach(([x,z],i)=>{
     const steer=new THREE.Group();steer.position.set(x,.48,z);g.add(steer);
     const spin=new THREE.Group();steer.add(spin);
     const t=add(wheelGeo.tyre,MAT.black,0,0,0,spin);t.rotation.z=Math.PI/2;
@@ -302,10 +324,10 @@ function makeCar(color,stripe,num){
     wheels.push(spin);if(i<2)front.push(steer);
   });
   // sombra suave bajo el coche (siempre; barata y queda bien sin sombras reales)
-  const blob=new THREE.Mesh(new THREE.PlaneGeometry(3.4,5.6),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));
+  const blob=new THREE.Mesh(geo('blob',()=>new THREE.PlaneGeometry(3.4,5.6)),new THREE.MeshBasicMaterial({map:blobTex,transparent:true,depthWrite:false}));
   blob.rotation.x=-Math.PI/2;blob.position.y=.07;g.add(blob);
   scene.add(g);
-  return {group:g,wheels,frontWheels:front};
+  return {group:g,wheels,frontWheels:front,type,dispose:()=>{paint.dispose();stripeM.dispose();nm.map.dispose();nm.dispose();blob.material.dispose()}};
 }
 
 // Humo
@@ -363,15 +385,15 @@ function progress(c){return c.lap*N+(c.isPlayer?c.idx:c.s)}
 
 function setupRace(){
   if(typeof skidGeo!=='undefined'){skidN=0;lastSkid[0]=lastSkid[1]=null;skidGeo.setDrawRange(0,0)}
-  cars.forEach(c=>scene.remove(c.mesh));cars=[];
+  cars.forEach(c=>{scene.remove(c.mesh);if(c.dispose)c.dispose()});cars=[];
   const me=TP.car();
   const colors=AI_COLORS.filter(c=>c[0]!==me.color).sort(()=>Math.random()-.5);
   for(let k=0;k<4;k++){
     const i=(N-12-k*14+N)%N,off=(k%2?3.5:-3.5);
     const isP=k===3;
     const col=isP?[me.color,me.stripe]:colors[k];
-    const car=makeCar(col[0],col[1],isP?7:k+1);
-    const c={isPlayer:isP,color:col[0],mesh:car.group,wheels:car.wheels,frontWheels:car.frontWheels,wheelRot:0,steer:0,lap:0,idx:i,s:i,off,offT:off,v:0,
+    const car=makeCar(col[0],col[1],isP?7:k+1,isP?me.type:CAR_TYPES[Math.floor(Math.random()*CAR_TYPES.length)]);
+    const c={isPlayer:isP,color:col[0],type:car.type,dispose:car.dispose,mesh:car.group,wheels:car.wheels,frontWheels:car.frontWheels,wheelRot:0,steer:0,lap:0,idx:i,s:i,off,offT:off,v:0,
       base:40+k*1.6+Math.random()*2.2,x:P[i].x+R[i].x*off,z:P[i].z+R[i].z*off,h:Math.atan2(T[i].x,T[i].z),vx:0,vz:0,finished:false};
     cars.push(c);if(isP)player=c;
   }
@@ -543,7 +565,7 @@ $('share').onclick=()=>TP.share(finishInfo?('¡He quedado '+finishInfo.pl+'º en
 
 setupRace();updateCamera(0,true);
 if(TP.video||TP.bot)start();
-window.__tpDebug=()=>({decor,skids:skidTotal,wheelRot:player.wheelRot,steer:player.steer,state,lap:player.lap,place:place(),t:+raceTime.toFixed(2),fin:finishInfo,ai:cars.filter(c=>!c.isPlayer).map(c=>c.lap)});
+window.__tpDebug=()=>({carTypes:cars.map(c=>c.type),decor,skids:skidTotal,wheelRot:player.wheelRot,steer:player.steer,state,lap:player.lap,place:place(),t:+raceTime.toFixed(2),fin:finishInfo,ai:cars.filter(c=>!c.isPlayer).map(c=>c.lap)});
 TP.loop(frame);
 </script>
 </body>
