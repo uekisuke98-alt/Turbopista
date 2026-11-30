@@ -178,7 +178,7 @@
   };
 
   // ---------- Reto diario ----------
-  var GAMES = { autopista: "Autopista Infinita", derrape: "Derrape Oval", rally3d: "Rally 3D" };
+  var GAMES = { rally3d: "Rally 3D · Valle", rally3d_bahia: "Rally 3D · Bahía", autopista: "Autopista Infinita", derrape: "Derrape Oval" };
   TP.GAMES = GAMES;
   var CHALLENGES = [
     { game: "autopista", type: "min", target: 1500, text: "Consigue 1.500 puntos en Autopista Infinita" },
@@ -207,7 +207,7 @@
   };
 
   // ---------- Ranking (Supabase o local) ----------
-  var LOWER = { derrape: true, rally3d: true };
+  var LOWER = { derrape: true, rally3d: true, rally3d_bahia: true };
   TP.board = {
     online: !!(C.supabaseUrl && C.supabaseAnonKey),
     lowerBetter: function (g) { return !!LOWER[g]; },

@@ -5,7 +5,7 @@
 
 create table if not exists public.scores (
   id          bigint generated always as identity primary key,
-  game        text        not null check (game in ('autopista', 'derrape', 'rally3d')),
+  game        text        not null check (game in ('autopista', 'derrape', 'rally3d', 'rally3d_bahia')),
   name        text        not null check (char_length(name) between 2 and 16
                                           and name ~ '^[A-Za-z0-9 _.\-áéíóúüñÁÉÍÓÚÜÑ]+$'),
   score       numeric     not null,
@@ -14,7 +14,8 @@ create table if not exists public.scores (
   constraint plausible_score check (
     (game = 'autopista' and score between 0 and 200000) or
     (game = 'derrape'   and score between 9 and 600) or
-    (game = 'rally3d'   and score between 60 and 1800)
+    (game = 'rally3d'   and score between 60 and 1800) or
+    (game = 'rally3d_bahia' and score between 90 and 2400)
   )
 );
 
