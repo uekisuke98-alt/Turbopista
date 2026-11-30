@@ -39,7 +39,12 @@ canvas{display:block;width:100%;height:auto;border-radius:12px;background:#222;t
 .hidden{display:none!important}
 .pad{display:none;justify-content:space-between;margin-top:10px;gap:8px}
 .pad div{display:flex;gap:8px}
-.pad button{width:72px;height:64px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:26px;touch-action:none}
+.pad button{width:88px;height:80px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:30px;touch-action:none;-webkit-tap-highlight-color:transparent}
+@media (max-width:420px){.pad button{width:84px;height:78px}.pad div{gap:6px}}
+/* derecha en cuadrícula 2×2 para que quepa en el móvil */
+.pad div:last-child{display:grid;grid-template-columns:repeat(2,auto);gap:8px;justify-content:end}
+.pad div:first-child{align-self:end}
+.pad .wide{grid-column:span 2;width:auto}
 .pad button.on{background:var(--acc)}
 @media (pointer:coarse){.pad{display:flex}}
 .help{color:var(--mut);font-size:14px;text-align:center}

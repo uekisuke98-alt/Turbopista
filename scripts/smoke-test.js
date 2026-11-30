@@ -113,6 +113,56 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
   const indexHtml = require("fs").readFileSync(require("path").join(__dirname, "..", "site", "index.html"), "utf8");
   for (const g of ["rally3d", "autopista", "derrape"]) if (!indexHtml.includes(`src="img/thumb-${g}.jpg"`)) problems.push(`portada: falta la miniatura img/thumb-${g}.jpg`);
 
+  // ---- Rally 3D: conducción, nitro, muros, dificultad, circuitos y botones ----
+  const rally = async (q, fn, arg) => {
+    const page = await browser.newPage({ viewport: { width: 180, height: 320 } });
+    page.on("pageerror", (e) => problems.push("rally " + q + ": " + e.message));
+    await page.goto(url + "juegos/rally3d.html?video=1&seed=5" + q);
+    await page.waitForFunction(() => window.__tpReady);
+    // avanzar hasta que empiece la carrera
+    await page.evaluate(() => { for (let i = 0; i < 400 && window.__tpDebug().state !== "race"; i++) window.__tpFrame(true); });
+    const r = await page.evaluate(fn, arg);
+    await page.close(); return r;
+  };
+  const step = "const F=(n)=>{for(let i=0;i<n;i++)window.__tpFrame(true)};const D=()=>window.__tpDebug();const K=(k)=>window.__tpTest.setKeys(k);";
+  // 1) volante progresivo
+  const st1 = await rally("", new Function(step + "K({up:true,right:true});F(1);const a=D().steerIn;F(30);const b=D().steerIn;K({up:true});F(30);const c=D().steerIn;return {a,b,c};"));
+  if (!(st1.a > 0 && st1.a < 0.5 && st1.b > 0.9 && Math.abs(st1.c) < 0.1)) problems.push("rally: el volante no es progresivo " + JSON.stringify(st1));
+  // 2) nitro: supera la velocidad punta normal
+  const st2 = await rally("", new Function(step + "const i=window.__tpTest.findStraight();const run=(nit)=>{window.__tpTest.place(i,0,30,0);window.__tpTest.parkAI();window.__tpTest.setNitro(1);K({up:true,nitro:nit});let on=false,v=0;for(let k=0;k<36;k++){F(1);on=on||D().nitroOn;v=Math.max(v,D().speed)}return {v,on}};const a=run(false),b=run(true);return {vNormal:a.v,vMax:b.v,on:b.on,offOn:a.on};"));
+  if (!(st2.on && !st2.offOn && st2.vMax > st2.vNormal + 4)) problems.push("rally: el nitro no acelera " + JSON.stringify(st2));
+  // 3) muros: no se atraviesan y frenan
+  const st3 = await rally("", new Function(step + "const w=window.__tpTest.findWall();if(!w)return {err:'sin muros'};window.__tpTest.place(w.idx,w.side*(" + "8+2.5" + "),40,w.side*0.9);let maxLat=0;const v0=D().speed;for(let i=0;i<45;i++){F(1);maxLat=Math.max(maxLat,Math.abs(D().lateral))}return {maxLat,hits:D().wallHits,v0,v1:D().speed};"));
+  if (st3.err || !(st3.hits > 0 && st3.maxLat < 8 + 4.2 && st3.v1 < st3.v0)) problems.push("rally: los muros no funcionan " + JSON.stringify(st3));
+  // 4) dificultad
+  const ai = async (d) => rally("&diff=" + d, new Function("return window.__tpDebug().aiBase"));
+  const [aN, aL] = [await ai("normal"), await ai("leyenda")];
+  const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+  if (!(aN && aL && avg(aL) > avg(aN) + 3)) problems.push(`rally: la dificultad Leyenda no es más rápida (${aN} vs ${aL})`);
+  // 5) circuito grande nuevo, terminable por el bot
+  const st5 = await (async () => {
+    const page = await browser.newPage({ viewport: { width: 180, height: 320 } });
+    page.on("pageerror", (e) => problems.push("rally bahia: " + e.message));
+    await page.goto(url + "juegos/rally3d.html?video=1&bot=1&seed=5&pista=bahia");
+    await page.waitForFunction(() => window.__tpReady);
+    const r = await page.evaluate(() => { for (let i = 0; i < 30 * 120; i++) { window.__tpFrame(true); const d = window.__tpDebug(); if (d.fin) return { fin: d.fin, len: d.trackLen, track: d.track }; } return { fin: null, len: window.__tpDebug().trackLen, track: window.__tpDebug().track }; });
+    await page.goto(url + "juegos/rally3d.html?video=1&seed=5"); await page.waitForFunction(() => window.__tpReady);
+    r.lenValle = await page.evaluate(() => window.__tpDebug().trackLen);
+    await page.close(); return r;
+  })();
+  if (st5.track !== "bahia" || !st5.fin || !(st5.len > st5.lenValle * 1.2)) problems.push("rally: circuito Bahía " + JSON.stringify(st5));
+  // 6) botones táctiles grandes y botón de nitro
+  {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    await page.goto(url + "juegos/rally3d.html");
+    const r = await page.evaluate(() => { const b = document.querySelector(".pad button"), n = document.querySelector('.pad button[data-k="nitro"]'); return { w: b && b.getBoundingClientRect().width, nitro: !!n, sw: document.documentElement.scrollWidth }; });
+    if (!(r.w >= 84 && r.nitro && r.sw <= 390)) problems.push("rally: botones pequeños, sin nitro o se salen de la pantalla " + JSON.stringify(r));
+    await page.goto(url + "juegos/derrape.html");
+    const r2 = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, w: document.querySelector(".pad button").getBoundingClientRect().width }));
+    if (!(r2.sw <= 390 && r2.w >= 84)) problems.push("derrape: botones se salen de la pantalla en móvil " + JSON.stringify(r2));
+    await page.close();
+  }
+
   // Enlaces internos rotos
   const fs = require("fs"), path = require("path"), root = path.join(__dirname, "..", "site");
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
