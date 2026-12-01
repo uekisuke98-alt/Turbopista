@@ -32,6 +32,9 @@
   .seg button{background:none;border:0;color:var(--txt);padding:8px 12px;border-radius:9px;font:600 14px system-ui,sans-serif;cursor:pointer}
   .seg button.on{background:var(--acc);color:#fff}
   .seg button small{display:block;font-weight:400;opacity:.8;font-size:11px}
+  .cabspd{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.2);border-radius:14px;padding:6px 12px;color:#cfd6e0;font:700 14px system-ui,sans-serif;pointer-events:none;display:flex;align-items:baseline;gap:6px}
+  .cabspd b{font-size:34px;color:#fff;font-weight:900;line-height:1}
+  .cabspd span{margin-left:6px;background:#ff5a36;color:#fff;border-radius:8px;padding:2px 8px;font-size:18px;font-weight:900}
   .cambtn{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:52px;height:52px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.45);color:#fff;font-size:24px;cursor:pointer;z-index:2}
   html.video .cambtn{display:none}
   .pad button.nitro{background:linear-gradient(135deg,#3ad0ff,#7a5cff);border-color:#7a5cff}
@@ -51,6 +54,7 @@
     <div class="hud r" id="hudR"><span class="pos" id="pos">4º</span><small>/4</small><span id="spd" hidden>0 km/h</span></div>
     <canvas id="dial" width="240" height="220"></canvas>
     <button class="cambtn" id="camBtn" title="Cambiar cámara (C)">🎥</button>
+    <div class="cabspd" id="cabSpd" style="display:none"></div>
     <canvas id="minimap" width="220" height="220"></canvas>
     <div class="countdown hidden" id="count"></div>
     <div class="banner hidden" id="banner"></div>
@@ -563,14 +567,14 @@ const camPos=new THREE.Vector3(),look=new THREE.Vector3();let camH=0;
 const CAMS=['persecucion','lejos','cabina'],CAM_NAMES={persecucion:'Cámara: persecución',lejos:'Cámara: lejana',cabina:'Cámara: cabina'};
 let camMode=TP.video?'persecucion':(CAMS.includes(TP.load('tp_cam','persecucion'))?TP.load('tp_cam','persecucion'):'persecucion');
 const tmpV=new THREE.Vector3();
-let cabOn=null;
+let cabOn=null,mirrorTick=0;
 function applyCamMode(){cabOn=null}
 // la carrocería solo se oculta cuando de verdad vas dentro (no durante la toma inicial)
 function setCabin(cab){
   if(cab===cabOn)return;cabOn=cab;
   if(player){const keep=new Set([cockpit&&cockpit.group,...player.wheels.map(w=>w.parent)]);player.mesh.children.forEach(m=>{if(!keep.has(m))m.visible=!cab});if(cockpit)cockpit.group.visible=cab}
   camera.near=cab?.06:.5;camera.updateProjectionMatrix();
-  $('dial').style.display=cab?'none':'';
+  $('dial').style.display=cab?'none':'';$('cabSpd').style.display=cab?'':'none';
 }
 function cycleCam(){camMode=CAMS[(CAMS.indexOf(camMode)+1)%CAMS.length];TP.save('tp_cam',camMode);applyCamMode();if(state!=='menu')showBanner(CAM_NAMES[camMode],.9,true)}
 const SHOWCASE=new URLSearchParams(location.search).get('showcase');let showT=0;
@@ -589,7 +593,8 @@ function updateCamera(dt,snap){
     camera.lookAt(c.mesh.localToWorld(tmpV.set(.38,-.7,20)));
     const fovC=72+Math.min(8,sp*.15)+(c.nitroOn?6:0);if(Math.abs(camera.fov-fovC)>.1){camera.fov+=(fovC-camera.fov)*Math.min(1,3*dt);camera.updateProjectionMatrix()}
     camH=c.h;camPos.copy(camera.position);
-    if(cockpit&&!TP.skipRender)cockpit.update(sp*3.6,c.steerIn,c.nitroOn,c.nitro);
+    const gear=cockpit?cockpit.update(sp*3.6,c.steerIn,c.nitroOn,c.nitro):1;
+    $('cabSpd').innerHTML='<b>'+Math.round(sp*3.6)+'</b> km/h<span>'+gear+'ª</span>';
     return;
   }
   // la cámara sigue el rumbo con suavidad (no da tirones al girar)
@@ -643,7 +648,7 @@ function frame(dt){
     if(!TP.skipRender)drawDial(Math.hypot(player.vx,player.vz)*3.6,player.nitro,player.nitroOn);
     if(!TP.skipRender)drawMinimap();
   }
-  if(!TP.skipRender)renderer.render(scene,camera);
+  if(!TP.skipRender){if(cabOn&&cockpit&&player&&(HQ||(mirrorTick++%2===0)))cockpit.renderMirrors(renderer,scene,player.mesh);renderer.render(scene,camera)}
 }
 
 const KM={Shift:'nitro',n:'nitro',N:'nitro',ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',' ':'hand'};
@@ -673,7 +678,7 @@ if(TP.video)window.__tpTest={
   findWall:()=>{for(let i=0;i<N;i+=7)for(const sd of [1,-1])if(RAIL[i*2+(sd>0?1:0)]&&RAIL[((i+4)%N)*2+(sd>0?1:0)])return {idx:i,side:sd};return null},
   place:(i,lat,speed,headOff)=>{const p=P[i],r=R[i];player.idx=i;player.prevIdx=i;player.x=p.x+r.x*lat;player.z=p.z+r.z*lat;player.h=Math.atan2(T[i].x,T[i].z)-headOff;player.vx=Math.sin(player.h)*speed;player.vz=Math.cos(player.h)*speed;keys={up:true}}
 };
-window.__tpDebug=()=>({driverSide:(camera.position.x-player.x)*R[player.idx].x+(camera.position.z-player.z)*R[player.idx].z,cockpitParts:cockpit?(()=>{let n=0;cockpit.group.traverse(o=>{if(o.isMesh)n++});return n})():0,camMode,camDist:camera.position.distanceTo(tmpV.set(player.x,1,player.z)),dashVisible:!!(cockpit&&cockpit.group.visible),track:TRACK_ID,trackLen:+curve.getLength().toFixed(0),aiBase:cars.filter(c=>!c.isPlayer).map(c=>+c.base.toFixed(1)),steerIn:player.steerIn,nitro:player.nitro,nitroOn:player.nitroOn,speed:Math.hypot(player.vx,player.vz),lateral:player.lateral||0,wallHits,carTypes:cars.map(c=>c.type),decor,skids:skidTotal,wheelRot:player.wheelRot,steer:player.steer,state,lap:player.lap,place:place(),t:+raceTime.toFixed(2),fin:finishInfo,ai:cars.filter(c=>!c.isPlayer).map(c=>c.lap)});
+window.__tpDebug=()=>({wheelTilt:cockpit?cockpit.wheel.rotation.x:null,mirrorRenders:cockpit?cockpit.mirrorRenders:0,driverSide:(camera.position.x-player.x)*R[player.idx].x+(camera.position.z-player.z)*R[player.idx].z,cockpitParts:cockpit?(()=>{let n=0;cockpit.group.traverse(o=>{if(o.isMesh)n++});return n})():0,camMode,camDist:camera.position.distanceTo(tmpV.set(player.x,1,player.z)),dashVisible:!!(cockpit&&cockpit.group.visible),track:TRACK_ID,trackLen:+curve.getLength().toFixed(0),aiBase:cars.filter(c=>!c.isPlayer).map(c=>+c.base.toFixed(1)),steerIn:player.steerIn,nitro:player.nitro,nitroOn:player.nitroOn,speed:Math.hypot(player.vx,player.vz),lateral:player.lateral||0,wallHits,carTypes:cars.map(c=>c.type),decor,skids:skidTotal,wheelRot:player.wheelRot,steer:player.steer,state,lap:player.lap,place:place(),t:+raceTime.toFixed(2),fin:finishInfo,ai:cars.filter(c=>!c.isPlayer).map(c=>c.lap)});
 TP.loop(frame);
 </script>
 </body>

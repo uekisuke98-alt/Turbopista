@@ -195,10 +195,13 @@ const PAGES = ["index.html", "garaje.html", "ranking.html", "privacidad.html", "
   const st7 = await rally("", new Function(step + "const i=window.__tpTest.findStraight();const run=(lvl)=>{window.__tpTest.setUpgrades({motor:lvl,turbo:lvl});window.__tpTest.place(i,0,35,0);window.__tpTest.parkAI();window.__tpTest.setNitro(0);K({up:true});let v=0;for(let k=0;k<40;k++){F(1);v=Math.max(v,D().speed)}return v};return {base:run(0),max:run(5)};"));
   if (!(st7.max > st7.base + 2)) problems.push("rally: las mejoras no dan más velocidad " + JSON.stringify(st7));
   // Cámara desde el puesto del conductor
-  const st8 = await rally("", new Function(step + "window.__tpTest.setCamera('cabina');K({up:true});F(20);const d=D();return {mode:d.camMode,dist:d.camDist,dash:d.dashVisible,side:d.driverSide,parts:d.cockpitParts};"));
+  const st8 = await rally("", new Function(step + "window.__tpTest.setCamera('cabina');K({up:true});F(20);window.__tpFrame();window.__tpFrame();const d=D();const el=document.getElementById('cabSpd');return {mode:d.camMode,dist:d.camDist,dash:d.dashVisible,side:d.driverSide,parts:d.cockpitParts,tilt:d.wheelTilt,mirrors:d.mirrorRenders,spdTxt:el&&getComputedStyle(el).display!=='none'?el.textContent:'',speed:Math.round(d.speed*3.6)};"));
   if (!(st8.mode === "cabina" && st8.dist < 1.6 && st8.dash)) problems.push("rally: cámara de cabina " + JSON.stringify(st8));
   if (!(st8.side < -0.2)) problems.push("rally: el volante no está a la izquierda " + JSON.stringify(st8));
   if (!(st8.parts >= 40)) problems.push("rally: el interior es demasiado básico (" + st8.parts + " piezas)");
+  if (!(Math.abs(st8.tilt) < 0.3)) problems.push("rally: el volante está demasiado inclinado (" + st8.tilt + ")");
+  if (!(st8.mirrors > 0)) problems.push("rally: los retrovisores no reflejan (" + st8.mirrors + " renders)");
+  if (!(st8.spdTxt && st8.spdTxt.includes(String(st8.speed)))) problems.push("rally: la velocidad no se ve en cabina (" + JSON.stringify(st8.spdTxt) + " vs " + st8.speed + ")");
 
   // Enlaces internos rotos
   const fs = require("fs"), path = require("path"), root = path.join(__dirname, "..", "site");

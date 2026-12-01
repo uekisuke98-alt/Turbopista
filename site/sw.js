@@ -1,6 +1,6 @@
 // Service worker: permite jugar sin conexión y carga más rápida.
 // Sube el número de versión cuando cambies archivos importantes.
-const VERSION = "tp-v6";
+const VERSION = "tp-v7";
 const CORE = [
   "./", "./index.html", "./garaje.html", "./ranking.html", "./privacidad.html",
   "./juegos/rally3d.html", "./juegos/autopista.html", "./juegos/derrape.html",

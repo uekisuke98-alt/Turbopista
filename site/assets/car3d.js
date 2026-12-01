@@ -146,13 +146,21 @@ export function createCars(THREE, { HQ, canvasTex }) {
     add(new THREE.BoxGeometry(.6, .03, .26), softM, -DX, 1.85, .2).rotation.x = .25;
     // retrovisor interior
     add(new THREE.BoxGeometry(.04, .1, .03), blackM, 0, 1.8, .26); add(new THREE.BoxGeometry(.34, .09, .03), blackM, 0, 1.72, .27);
-    const mirrorM = M({ color: '#9fb6cc', metalness: 1, roughness: .05 });
-    add(new THREE.PlaneGeometry(.31, .07), mirrorM, 0, 1.72, .255).rotation.y = Math.PI;
+    const mirrorRT = new THREE.WebGLRenderTarget(HQ ? 640 : 384, HQ ? 160 : 96); own.push(mirrorRT);
+    mirrorRT.texture.colorSpace = THREE.SRGBColorSpace;
+    const mirrorCam = new THREE.PerspectiveCamera(46, 4, .3, 600);
+    // u0..u1: trozo de la imagen trasera que ve cada espejo (los espejos invierten izquierda y derecha)
+    const mirrorM = M({ map: mirrorRT.texture, emissive: '#ffffff', emissiveMap: mirrorRT.texture, emissiveIntensity: .85, roughness: .1, metalness: .2 });
+    const mirrorGeo = (w, h, u0, u1) => { const pg = new THREE.PlaneGeometry(w, h), uv = pg.attributes.uv; own.push(pg);
+      for (let i = 0; i < uv.count; i++) uv.setX(i, u1 - uv.getX(i) * (u1 - u0)); return pg; };
+    const frameM = M({ color: '#9aa3b2', metalness: 1, roughness: .15 });
+    add(mirrorGeo(.31, .075, .25, .75), mirrorM, 0, 1.72, .255).rotation.y = Math.PI;
+    add(new THREE.BoxGeometry(.33, .005, .01), frameM, 0, 1.76, .25); add(new THREE.BoxGeometry(.33, .005, .01), frameM, 0, 1.68, .25);
     // paneles de puerta y retrovisores exteriores
     [-1, 1].forEach((sd) => {
       add(new THREE.BoxGeometry(.06, .5, 1.5), softM, sd * .99, .95, -.1); add(new THREE.BoxGeometry(.12, .05, .7), trimM, sd * .95, 1.0, -.1);
       add(new THREE.BoxGeometry(.02, .02, 1.3), accentM, sd * .965, 1.2, -.05);
-      const mh = add(new THREE.BoxGeometry(.18, .13, .1), paintM, sd * 1.12, 1.27, .55); const mg = add(new THREE.PlaneGeometry(.15, .1), mirrorM, sd * 1.12, 1.27, .495); mg.rotation.y = Math.PI; mh.rotation.y = sd * .2;
+      const mh = add(new THREE.BoxGeometry(.18, .13, .1), paintM, sd * 1.12, 1.27, .55); const mg = add(mirrorGeo(.15, .1, sd > 0 ? .62 : 0, sd > 0 ? 1 : .38), mirrorM, sd * 1.12, 1.27, .495); mg.rotation.y = Math.PI + sd * .2; mh.rotation.y = sd * .2;
     });
     // rejillas de aire: redondas a los lados, rectangulares en el centro
     [[DX + .55, 1.0], [-DX - .55, 1.0]].forEach(([x, y]) => { const r = add(new THREE.TorusGeometry(.065, .015, 8, 20), alu, x, y, .43); r.rotation.y = Math.PI;
@@ -176,7 +184,7 @@ export function createCars(THREE, { HQ, canvasTex }) {
     [-1, 1].forEach((sd) => add(new THREE.BoxGeometry(.03, .3, .22), softM, DX + sd * .38, 1.17, .66));
     add(new THREE.BoxGeometry(.78, .3, .04), softM, DX, 1.15, .7); // fondo del cuadro
     // volante de piel: aro, botones, centro con logo y levas de cambio
-    const wheel = new THREE.Group(); wheel.position.set(DX, .93, .3); wheel.rotation.x = -.5; g.add(wheel);
+    const wheel = new THREE.Group(); wheel.position.set(DX, .98, .34); wheel.rotation.x = -.16; g.add(wheel);
     const leather = M({ map: leatherTex, roughness: .7 });
     add(new THREE.TorusGeometry(.18, .03, 12, 40), leather, 0, 0, 0, wheel);
     const hubTex = T(64, 64, (c) => { c.fillStyle = '#16171a'; c.fillRect(0, 0, 64, 64); c.strokeStyle = '#ff5a36'; c.lineWidth = 6; c.beginPath(); c.arc(32, 32, 20, 0, 7); c.stroke(); c.fillStyle = '#ff5a36'; c.beginPath(); c.arc(32, 32, 7, 0, 7); c.fill(); });
@@ -212,8 +220,9 @@ export function createCars(THREE, { HQ, canvasTex }) {
       const bg = cx.createRadialGradient(256, 100, 10, 256, 100, 260); bg.addColorStop(0, 'rgba(58,208,255,.08)'); bg.addColorStop(1, 'rgba(0,0,0,0)'); cx.fillStyle = bg; cx.fillRect(0, 0, 512, 200);
       dialArc(100, 108, 78, kmh / 300, '#ffd23f', 300, 'km/h');
       dialArc(412, 108, 78, rpm / 8, rpm > 6.8 ? '#ff3b1a' : '#3ad0ff', 8, 'rpm x1000', 6.8 / 8);
-      cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.font = '900 64px system-ui,sans-serif'; cx.fillText(gear, 256, 96);
-      cx.font = '800 30px system-ui,sans-serif'; cx.fillText(Math.round(kmh), 256, 140);
+      cx.fillStyle = '#fff'; cx.textAlign = 'center'; cx.textBaseline = 'alphabetic'; cx.font = '900 66px system-ui,sans-serif'; cx.fillText(Math.round(kmh), 256, 68);
+      cx.fillStyle = '#9aa3b2'; cx.font = '700 15px system-ui,sans-serif'; cx.fillText('km/h', 256, 86);
+      cx.fillStyle = '#ff5a36'; cx.fillRect(228, 96, 56, 50); cx.fillStyle = '#fff'; cx.font = '900 40px system-ui,sans-serif'; cx.fillText(gear, 256, 136);
       cx.fillStyle = nitroOn ? '#3ad0ff' : 'rgba(58,208,255,.25)'; cx.fillRect(196, 160, 120 * Math.max(.05, nitro), 14);
       cx.strokeStyle = '#3ad0ff'; cx.lineWidth = 2; cx.strokeRect(196, 160, 120, 14);
       cx.fillStyle = '#9aa3b2'; cx.font = '700 12px system-ui,sans-serif'; cx.fillText('NITRO', 256, 190);
@@ -227,7 +236,17 @@ export function createCars(THREE, { HQ, canvasTex }) {
       wheel.rotation.z = steerIn * 2.2;
       return gear;
     }
-    return { group: g, update, dispose: () => own.forEach((m) => m.dispose && m.dispose()) };
+    // dibuja la vista trasera en la textura de los espejos (la llama el juego con su escena)
+    let mirrorRenders = 0;
+    function renderMirrors(renderer, scene, carMesh) {
+      carMesh.updateMatrixWorld();
+      mirrorCam.position.copy(carMesh.localToWorld(new THREE.Vector3(0, 1.55, -.6)));
+      mirrorCam.lookAt(carMesh.localToWorld(new THREE.Vector3(0, -.4, -30)));
+      const vis = g.visible; g.visible = false;
+      renderer.setRenderTarget(mirrorRT); renderer.render(scene, mirrorCam); renderer.setRenderTarget(null);
+      g.visible = vis; mirrorRenders++;
+    }
+    return { group: g, update, renderMirrors, wheel, get mirrorRenders() { return mirrorRenders; }, dispose: () => own.forEach((m) => m.dispose && m.dispose()) };
   }
 
   return { makeCar, makeCockpit, CAR_TYPES, CAR3D };
